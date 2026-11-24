@@ -5,6 +5,7 @@
 #include <Geode/loader/Mod.hpp>
 #include <Geode/utils/cocos.hpp>
 #include <array>
+#include <cstdint>
 #include <string>
 #include <variant>
 #include <vector>
@@ -12,13 +13,6 @@
 #define MY_MOD_ID "imes.imeslib"
 
 namespace imeslib::vfx {
-    struct Fx {
-        uint32_t id = 0;
-        uint32_t gen = 0;
-
-        bool isValid() const;
-    };
-
     struct Frame {
         std::string name;
     };
@@ -32,6 +26,17 @@ namespace imeslib::vfx {
         bool, int, float, cocos2d::CCPoint, std::array<float, 3>, std::array<float, 4>,
         cocos2d::ccColor4F, std::vector<float>, Texture>;
     using Params = std::vector<std::pair<std::string, Value>>;
+
+    struct Fx {
+        uint32_t id = 0;
+        uint32_t gen = 0;
+
+        static geode::Result<Fx> create(
+            std::string shader, Params params = {}, geode::Mod* caller = geode::Mod::get()
+        );
+        void destroy() const;
+        bool isValid() const;
+    };
 
     struct Game {
         bool hud = false;
@@ -69,14 +74,28 @@ namespace imeslib::vfx {
 
     GEODE_EVENT_EXPORT(int, apiVersion, (), ());
     GEODE_EVENT_EXPORT(std::vector<std::string>, shaders, (), ());
+    GEODE_EVENT_EXPORT(std::vector<std::string>, list, (), ());
 
     namespace detail {
+        GEODE_EVENT_EXPORT(
+            geode::Result<Fx>, create, (geode::Mod * caller, std::string shader, Params params),
+            (caller, shader, params)
+        );
+        GEODE_EVENT_EXPORT(void, destroy, (Fx fx), (fx));
         GEODE_EVENT_EXPORT(bool, isValid, (Fx fx), (fx));
         GEODE_EVENT_EXPORT(
             geode::Result<>, load, (geode::Mod * caller, std::string name, File file),
             (caller, name, file)
         );
     } // namespace detail
+
+    inline geode::Result<Fx> Fx::create(std::string shader, Params params, geode::Mod* caller) {
+        return detail::create(caller, std::move(shader), std::move(params));
+    }
+
+    inline void Fx::destroy() const {
+        detail::destroy(*this);
+    }
 
     inline bool Fx::isValid() const {
         return detail::isValid(*this);
