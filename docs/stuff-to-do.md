@@ -64,7 +64,7 @@ namespace imeslib::vfx {
 - [x] Author writes `vec4 effect(vec4 scene, vec2 uv)`, imeslib owns `main()`
 - [ ] imeslib applies the fade mix (last step's output with the first step's input), authors never touch `intensity`
 - [ ] GLSL ES 1.00 rules (`texture2D`, const loop bounds, no bit ops)
-- [ ] Built-in uniforms `u_time`, `u_delta`, `u_resolution`, `u_texel`, `u_scene`
+- [x] Built-in uniforms `u_time`, `u_delta`, `u_resolution`, `u_texel`, `u_scene`
 - [ ] `u_prev` is this fx's output from the last frame on the same target, texture only allocated when the shader uses it
 - [ ] `#include "file.glsl"` with `#line` remap, ported from the vfxtest loader
 - [ ] Stdlib `imeslib/hash`, `noise`, `sdf`, `color`, `easing`, all ES 1.00 safe
@@ -141,7 +141,7 @@ namespace imeslib::vfx {
 - [x] `removeTarget` never kills the fx, an fx with no targets just idles
 - [ ] Clock runs on game time when every target is in the game layer, else real time
 - [ ] Game time is the change of `m_gameState.m_totalTime` around a `GJBaseGameLayer::update` hook, so pause, editor playtest pause and time warp apply
-- [ ] Real time is `CCDirector::getDeltaTime()`, not scheduler dt (time warp scales that)
+- [x] Real time is `CCDirector::getDeltaTime()`, not scheduler dt (time warp scales that)
 
 ## Suppression
 
