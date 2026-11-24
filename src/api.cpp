@@ -48,7 +48,7 @@ namespace imeslib {
         for (auto const& path : *files) {
             if (path.extension() != "fsh") continue;
             auto name = fmt::format("{}/{}", mod->getID(), *path.stem());
-            registry[name] = {name + ".fsh"};
+            registry.try_emplace(name, Shader{name + ".fsh"});
         }
     }
 } // namespace imeslib
