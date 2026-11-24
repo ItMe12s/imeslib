@@ -156,14 +156,16 @@ namespace imeslib::vfx {
 
 ## Context loss
 
-- [ ] GL generation counter, every GL object stamped, stale stamp rebuilds lazily on next draw
-- [ ] Never `glDelete*` a stale name, the new context reuses the integers
-- [ ] Teardown in a `GameManager::reloadAllStep2` pre-hook when `m_switchModes`, old context still current
-- [ ] Bump the generation there unconditionally, a no-op toggle only costs a rebuild
-- [ ] Drop held `CCTexture2D` refs there too, re-resolve `Frame` and `File` textures on `GameEvent::TexturesLoaded`
-- [ ] Mobile bumps on `EVENT_COME_TO_FOREGROUND`, with a per-frame `eglGetCurrentContext` compare on Android as fallback
-- [ ] `WindowResizeEvent` is only a hint, it carries the design size in points, size targets from the viewport
-- [ ] Fx handles and params survive all of it, no restart popup
+- [x] Desktop deletes targets and programs in a `reloadAllStep2` pre-hook while the old context is current
+- [x] Nothing draws from step 2 to step 5, every program is 0 so chains are empty
+- [x] Desktop rebuilds in a `reloadAllStep5` post-hook, after Geode restores the search paths
+- [x] Rebuild recompiles shaders used by live fx, targets realloc on the next draw
+- [x] Android forgets every name on `EVENT_COME_TO_FOREGROUND`, then rebuilds
+- [x] Never `glDelete*` a stale name, the new context reuses the integers
+- [ ] Drop held `CCTexture2D` refs on teardown
+- [ ] Re-resolve `Frame` and `File` textures on `GameEvent::TexturesLoaded`
+- [x] Size targets from the viewport, `WindowResizeEvent` is only a hint
+- [x] Fx handles and params survive it, no restart popup
 
 ## Debugging
 

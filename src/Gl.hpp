@@ -57,6 +57,7 @@ namespace imeslib {
         void clear(cocos2d::ccColor4F color);
         GLuint texture() const;
         void release();
+        void forget();
 
     private:
         GLuint m_texture = 0;

@@ -167,6 +167,12 @@ namespace imeslib {
         });
     }
 
+    void releaseCapture(bool deleteNames) {
+        for (auto target :
+             {&sceneCapture.target, &gameCapture.target, &hudCapture.target, &pingTarget})
+            deleteNames ? target->release() : target->forget();
+    }
+
     static void prepare(auto& self, std::string const& name, Hook*& out) {
         auto hook = self.getHook(name);
         if (!hook) {

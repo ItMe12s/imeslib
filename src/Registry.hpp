@@ -40,4 +40,5 @@ namespace imeslib {
 
     // Capture
     void refreshCapture();
+    void releaseCapture(bool deleteNames);
 } // namespace imeslib

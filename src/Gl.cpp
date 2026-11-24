@@ -175,6 +175,10 @@ namespace imeslib {
         if (m_texture) ccGLDeleteTextureN(0, m_texture);
         if (m_framebuffer) glDeleteFramebuffers(1, &m_framebuffer);
         if (m_stencil) glDeleteRenderbuffers(1, &m_stencil);
+        forget();
+    }
+
+    void RenderTarget::forget() {
         m_texture = m_framebuffer = m_stencil = 0;
         m_width = m_height = 0;
     }
