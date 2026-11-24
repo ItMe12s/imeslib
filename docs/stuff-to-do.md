@@ -49,13 +49,13 @@ namespace imeslib::vfx {
 - [x] `highp` when `GL_FRAGMENT_PRECISION_HIGH`, else `mediump`
 - [x] `GL_OES_standard_derivatives` enabled on mobile when present, no other extensions
 - [x] Full GL state guard ported from Better Visuals, extended with blend func, write masks, scissor box, active texture unit
-- [ ] Bind, restore and delete through `ccGLUseProgram`, `ccGLBindTexture2DN`, `ccGLBlendFunc`, `ccGLEnableVertexAttribs`, `ccGLDeleteProgram`, `ccGLDeleteTextureN` so cocos' GL state cache stays in sync, never `ccGLInvalidateStateCache` mid-frame
+- [x] Bind, restore and delete through `ccGLUseProgram`, `ccGLBindTexture2DN`, `ccGLBlendFunc`, `ccGLEnableVertexAttribs`, `ccGLDeleteProgram`, `ccGLDeleteTextureN` so cocos' GL state cache stays in sync, never `ccGLInvalidateStateCache` mid-frame
 - [x] Color targets are unsized `GL_RGBA` / `GL_UNSIGNED_BYTE` textures
 - [x] Stencil is packed `GL_DEPTH24_STENCIL8` when the FBO accepts it, else `GL_STENCIL_INDEX8`
 - [x] Realloc targets only on size change
 - [ ] Two-texture ping-pong per target
 - [x] Clears run with scissor off and write masks forced on, then restore
-- [ ] Failed program or target logs once and the fx is skipped, never retried per frame
+- [x] Failed program or target logs once and the fx is skipped, never retried per frame
 - [x] No blit, `glCopyTex*`, VAOs or sized color formats (GLES2)
 - [x] Portability lint in CI (port `check_portability.py` from Better Visuals)
 
@@ -83,15 +83,15 @@ namespace imeslib::vfx {
 
 - [ ] `GJBaseGameLayer::visit` and scene `CCNode::visit` hooks at `Priority::VeryLate`, registered disabled and toggled on only while some fx uses that target kind
 - [ ] Re-entrancy guard per target kind, `Game` nests inside `Scene`
-- [ ] Read caller FBO and viewport at visit time, last fx writes straight back to them
-- [ ] Capture FBO covers the whole caller framebuffer (viewport origin and size), GD's viewport and scissor calls stay untouched, no viewport or scissor hooks
+- [x] Read caller FBO and viewport at visit time, last fx writes straight back to them
+- [x] Capture FBO covers the whole caller framebuffer (viewport origin and size), GD's viewport and scissor calls stay untouched, no viewport or scissor hooks
 - [ ] Re-set the viewport after nested `CCRenderTexture`s (GD's ShaderLayer), their `end()` resets it to the full default
-- [ ] Skip a target's capture when it has no shown fx
+- [x] Skip a target's capture when it has no shown fx
 - [ ] `Game` captures `GJBaseGameLayer`, PlayLayer and editor incl. playtest, after GD's shader triggers
 - [ ] `Game` captures clear to opaque black like GD's default framebuffer
 - [ ] HUD is the game layer's children with z above 2 (UILayer, `EditorUI`, progress bar, labels)
 - [ ] `Game{.hud = false}` hides the HUD during the capture and draws it after the fx with `kmGLPushMatrix`, `transform()`, `visit()`
-- [ ] `Scene` captures the running scene incl. popups, Geode notifications and the FPS label stay outside
+- [x] `Scene` captures the running scene incl. popups, Geode notifications and the FPS label stay outside
 - [ ] `Node{node, padding}` renders the node subtree into a target sized to its bounds and `padding`, fx runs, result draws in place
 - [ ] Node capture through the same `CCNode::visit` hook, enabled while node fx exist, one set lookup per call
 - [ ] Children of a `CCSpriteBatchNode` can't be targets, batch nodes draw them without `visit`

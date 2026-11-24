@@ -1,6 +1,7 @@
 #define GEODE_DEFINE_EVENT_EXPORTS
 #include "../include/vfx.hpp"
 #include "Program.hpp"
+#include "Registry.hpp"
 
 #include <Geode/cocos/platform/CCFileUtils.h>
 #include <Geode/loader/Loader.hpp>
@@ -13,32 +14,6 @@
 using namespace geode::prelude;
 
 namespace imeslib {
-
-    // Types
-    struct Shader {
-        std::string file;
-        GLuint program = 0;
-    };
-
-    struct Slot {
-        std::string shader;
-        Mod* owner = nullptr;
-        vfx::Params params;
-        std::vector<vfx::Target> targets;
-        bool shown = false;
-        uint32_t gen = 0;
-        bool alive = false;
-    };
-
-    // Registry
-    static std::map<std::string, Shader> registry;
-    static std::vector<Slot> slots;
-
-    static Slot* find(vfx::Fx fx) {
-        if (fx.id == 0 || fx.id > slots.size()) return nullptr;
-        auto& slot = slots[fx.id - 1];
-        return slot.alive && slot.gen == fx.gen ? &slot : nullptr;
-    }
 
     static Slot* findOrWarn(vfx::Fx fx, char const* function) {
         auto slot = find(fx);
@@ -128,6 +103,7 @@ Result<imeslib::vfx::Fx> imeslib::vfx::detail::create(Mod* caller, std::string s
         GEODE_UNWRAP_INTO(program, compileFile(filename));
     }
 
+    static uint64_t counter = 0;
     auto slot = std::ranges::find(slots, false, &Slot::alive);
     if (slot == slots.end()) slot = slots.emplace(slots.end());
     *slot = {
@@ -136,12 +112,16 @@ Result<imeslib::vfx::Fx> imeslib::vfx::detail::create(Mod* caller, std::string s
         .params = std::move(params),
         .gen = slot->gen,
         .alive = true,
+        .created = ++counter,
     };
     return Ok(Fx{static_cast<uint32_t>(slot - slots.begin() + 1), slot->gen});
 }
 
 void imeslib::vfx::detail::destroy(Fx fx) {
-    if (auto slot = find(fx)) *slot = {.gen = slot->gen + 1};
+    auto slot = find(fx);
+    if (!slot) return;
+    *slot = {.gen = slot->gen + 1};
+    imeslib::refreshCapture();
 }
 
 bool imeslib::vfx::detail::isValid(Fx fx) {
@@ -156,6 +136,7 @@ void imeslib::vfx::detail::addTarget(Fx fx, Target target) {
     });
     if (match == slot->targets.end()) slot->targets.push_back(std::move(target));
     else *match = std::move(target);
+    imeslib::refreshCapture();
 }
 
 void imeslib::vfx::detail::removeTarget(Fx fx, Target target) {
@@ -164,14 +145,21 @@ void imeslib::vfx::detail::removeTarget(Fx fx, Target target) {
     std::erase_if(slot->targets, [&](auto const& t) {
         return sameTarget(t, target);
     });
+    imeslib::refreshCapture();
 }
 
 void imeslib::vfx::detail::show(Fx fx, Fade) {
-    if (auto slot = findOrWarn(fx, "show")) slot->shown = true;
+    auto slot = findOrWarn(fx, "show");
+    if (!slot) return;
+    slot->shown = true;
+    imeslib::refreshCapture();
 }
 
 void imeslib::vfx::detail::hide(Fx fx, Fade) {
-    if (auto slot = findOrWarn(fx, "hide")) slot->shown = false;
+    auto slot = findOrWarn(fx, "hide");
+    if (!slot) return;
+    slot->shown = false;
+    imeslib::refreshCapture();
 }
 
 bool imeslib::vfx::detail::isShown(Fx fx) {
