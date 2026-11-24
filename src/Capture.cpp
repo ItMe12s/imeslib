@@ -3,6 +3,7 @@
 
 #include <Geode/Geode.hpp>
 #include <Geode/modify/CCNode.hpp>
+#include <Geode/modify/GJBaseGameLayer.hpp>
 #include <algorithm>
 #include <array>
 #include <ranges>
@@ -13,24 +14,30 @@ using namespace geode::prelude;
 namespace imeslib {
 
     // State
-    static Hook* captureHook = nullptr;
+    struct Capture {
+        RenderTarget target;
+        Hook* hook = nullptr;
+        bool capturing = false;
+    };
+
     static bool queued = false;
-    static bool capturing = false;
-    static RenderTarget sceneTarget;
+    static Capture sceneCapture;
+    static Capture gameCapture;
     static RenderTarget pingTarget;
 
-    // Slots
+    // Chain
     struct Pass {
         GLuint program;
         float time;
         float delta;
     };
 
-    static std::vector<Pass> sceneChain() {
+    template <class T>
+    static std::vector<Pass> chainOf() {
         std::vector<Slot const*> found;
         for (auto const& slot : slots) {
             if (slot.alive && slot.shown && std::ranges::any_of(slot.targets, [](auto const& t) {
-                    return std::holds_alternative<vfx::Scene>(t);
+                    return std::holds_alternative<T>(t);
                 }))
                 found.push_back(&slot);
         }
@@ -73,41 +80,11 @@ namespace imeslib {
         drawQuad();
     }
 
-    // Refresh
-    void refreshCapture() {
-        if (queued) return;
-        queued = true;
-        queueInMainThread([] {
-            queued = false;
-            if (!captureHook) return;
-            auto res = !sceneChain().empty() ? captureHook->enable() : captureHook->disable();
-            if (res.isErr()) log::error("capture hook toggle failed: {}", res.unwrapErr());
-        });
-    }
-} // namespace imeslib
+    // Capture
+    static void capture(Capture& state, std::vector<Pass> const& chain, bool black, auto&& visit) {
+        if (state.capturing || chain.empty()) return visit();
 
-// Hook
-class $modify(CaptureNode, CCNode) {
-    static void onModify(auto& self) {
-        auto hook = self.getHook("cocos2d::CCNode::visit");
-        if (!hook) {
-            log::error("capture hook not found: {}", hook.unwrapErr());
-            return;
-        }
-        imeslib::captureHook = hook.unwrap();
-        imeslib::captureHook->setAutoEnable(false);
-        if (auto res = self.setHookPriorityPost("cocos2d::CCNode::visit", Priority::VeryLate); !res)
-            log::error("capture hook priority failed: {}", res.unwrapErr());
-    }
-
-    void visit() {
-        auto chain = imeslib::capturing ||
-                static_cast<CCNode*>(this) != CCDirector::get()->getRunningScene() ?
-            std::vector<imeslib::Pass>{} :
-            imeslib::sceneChain();
-        if (chain.empty()) return CCNode::visit();
-
-        imeslib::GlGuard guard;
+        GlGuard guard;
         GLint framebuffer = 0;
         std::array<GLint, 4> vp = {};
         std::array<GLfloat, 4> clear = {};
@@ -119,38 +96,101 @@ class $modify(CaptureNode, CCNode) {
 
         bool ready = false;
         {
-            imeslib::GlGuard inner;
-            ready = imeslib::sceneTarget.resize(w, h);
+            GlGuard inner;
+            ready = state.target.resize(w, h);
             if (ready) {
-                imeslib::sceneTarget.bind();
-                imeslib::sceneTarget.clear({clear[0], clear[1], clear[2], clear[3]});
+                state.target.bind();
+                state.target.clear(
+                    black ? ccColor4F{0.f, 0.f, 0.f, 1.f} :
+                            ccColor4F{clear[0], clear[1], clear[2], clear[3]}
+                );
             }
         }
-        if (!ready) return CCNode::visit();
+        if (!ready) return visit();
 
-        imeslib::sceneTarget.bind();
+        state.target.bind();
         glViewport(vp[0], vp[1], vp[2], vp[3]);
-        imeslib::capturing = true;
-        CCNode::visit();
-        imeslib::capturing = false;
+        state.capturing = true;
+        visit();
+        state.capturing = false;
 
         bool pingReady = false;
         if (chain.size() > 1) {
-            imeslib::GlGuard inner;
-            pingReady = imeslib::pingTarget.resize(w, h);
+            GlGuard inner;
+            pingReady = pingTarget.resize(w, h);
         }
         auto count = pingReady ? chain.size() : 1;
 
-        imeslib::setDrawState();
-        auto source = &imeslib::sceneTarget;
-        auto dest = &imeslib::pingTarget;
+        setDrawState();
+        auto source = &state.target;
+        auto dest = &pingTarget;
         for (auto const& pass : chain | std::views::take(count - 1)) {
             dest->bind();
-            imeslib::drawPass(pass, source->texture(), w, h);
+            drawPass(pass, source->texture(), w, h);
             std::swap(source, dest);
         }
         glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
         glViewport(0, 0, w, h);
-        imeslib::drawPass(chain[count - 1], source->texture(), w, h);
+        drawPass(chain[count - 1], source->texture(), w, h);
+    }
+
+    // Refresh
+    static void toggle(Hook* hook, bool on) {
+        if (!hook) return;
+        auto res = on ? hook->enable() : hook->disable();
+        if (res.isErr()) log::error("capture hook toggle failed: {}", res.unwrapErr());
+    }
+
+    void refreshCapture() {
+        if (queued) return;
+        queued = true;
+        queueInMainThread([] {
+            queued = false;
+            toggle(sceneCapture.hook, !chainOf<vfx::Scene>().empty());
+            toggle(gameCapture.hook, !chainOf<vfx::Game>().empty());
+        });
+    }
+
+    static void prepare(auto& self, std::string const& name, Hook*& out) {
+        auto hook = self.getHook(name);
+        if (!hook) {
+            log::error("capture hook not found: {}", hook.unwrapErr());
+            return;
+        }
+        out = hook.unwrap();
+        out->setAutoEnable(false);
+        if (auto res = self.setHookPriorityPost(name, Priority::VeryLate); !res)
+            log::error("capture hook priority failed: {}", res.unwrapErr());
+    }
+} // namespace imeslib
+
+// Hooks
+class $modify(CaptureNode, CCNode) {
+    static void onModify(auto& self) {
+        imeslib::prepare(self, "cocos2d::CCNode::visit", imeslib::sceneCapture.hook);
+    }
+
+    void visit() {
+        auto running = static_cast<CCNode*>(this) == CCDirector::get()->getRunningScene();
+        imeslib::capture(
+            imeslib::sceneCapture,
+            running ? imeslib::chainOf<imeslib::vfx::Scene>() : std::vector<imeslib::Pass>{},
+            false,
+            [this] {
+                CCNode::visit();
+            }
+        );
+    }
+};
+
+class $modify(CaptureGame, GJBaseGameLayer) {
+    static void onModify(auto& self) {
+        imeslib::prepare(self, "GJBaseGameLayer::visit", imeslib::gameCapture.hook);
+    }
+
+    void visit() {
+        imeslib::capture(imeslib::gameCapture, imeslib::chainOf<imeslib::vfx::Game>(), true, [this] {
+            GJBaseGameLayer::visit();
+        });
     }
 };
