@@ -1,11 +1,90 @@
 #pragma once
 
+#include <Geode/Enums.hpp>
 #include <Geode/loader/EventExport.hpp>
+#include <Geode/loader/Mod.hpp>
+#include <Geode/utils/cocos.hpp>
+#include <array>
+#include <string>
+#include <variant>
+#include <vector>
 
 #define MY_MOD_ID "imes.imeslib"
 
 namespace imeslib::vfx {
+    struct Fx {
+        uint32_t id = 0;
+        uint32_t gen = 0;
+
+        bool isValid() const;
+    };
+
+    struct Frame {
+        std::string name;
+    };
+
+    struct File {
+        asp::fs::Path path;
+    };
+
+    using Texture = std::variant<geode::Ref<cocos2d::CCTexture2D>, Frame, File>;
+    using Value = std::variant<
+        bool, int, float, cocos2d::CCPoint, std::array<float, 3>, std::array<float, 4>,
+        cocos2d::ccColor4F, std::vector<float>, Texture>;
+    using Params = std::vector<std::pair<std::string, Value>>;
+
+    struct Game {
+        bool hud = false;
+    };
+
+    struct Scene {};
+
+    struct Node {
+        geode::WeakRef<cocos2d::CCNode> node;
+        float padding = 0.f;
+    };
+
+    using Target = std::variant<Game, Scene, Node>;
+
+    struct Fade {
+        float time = 0.f;
+        EasingType easing = EasingType::None;
+    };
+
+    struct Filter {
+        bool self = false;
+        bool others = false;
+        std::vector<std::string> mods, shaders;
+    };
+
+    enum class State {
+        Shown,
+        Hidden,
+        Paused,
+        Resumed,
+        Suppressed,
+        Released,
+        Destroyed
+    };
+
     GEODE_EVENT_EXPORT(int, apiVersion, (), ());
-}
+    GEODE_EVENT_EXPORT(std::vector<std::string>, shaders, (), ());
+
+    namespace detail {
+        GEODE_EVENT_EXPORT(bool, isValid, (Fx fx), (fx));
+        GEODE_EVENT_EXPORT(
+            geode::Result<>, load, (geode::Mod * caller, std::string name, File file),
+            (caller, name, file)
+        );
+    } // namespace detail
+
+    inline bool Fx::isValid() const {
+        return detail::isValid(*this);
+    }
+
+    inline geode::Result<> load(std::string name, File file, geode::Mod* caller = geode::Mod::get()) {
+        return detail::load(caller, std::move(name), std::move(file));
+    }
+} // namespace imeslib::vfx
 
 #undef MY_MOD_ID

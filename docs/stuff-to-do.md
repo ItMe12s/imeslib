@@ -6,7 +6,6 @@ imeslib owns all capturing and GL.
 ## Ideas
 
 - Fx owned by creating mod
-- Main thread only, calls from other threads log once and no-op
 - `Result` only on `create` and `load`, everything else logs once and no-ops
 - Soft dependency, one header `include/vfx.hpp`, consumers include `<imes.imeslib/vfx.hpp>`
 - One shared capture per target per frame, replaces per-mod `visit` hooks
