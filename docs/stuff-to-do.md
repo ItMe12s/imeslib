@@ -48,13 +48,13 @@ namespace imeslib::vfx {
 - [x] Prelude `#version 100` on mobile, `#version 120` on desktop
 - [x] `highp` when `GL_FRAGMENT_PRECISION_HIGH`, else `mediump`
 - [x] `GL_OES_standard_derivatives` enabled on mobile when present, no other extensions
-- [ ] Full GL state guard ported from Better Visuals, extended with blend func, write masks, scissor box, active texture unit
+- [x] Full GL state guard ported from Better Visuals, extended with blend func, write masks, scissor box, active texture unit
 - [ ] Bind, restore and delete through `ccGLUseProgram`, `ccGLBindTexture2DN`, `ccGLBlendFunc`, `ccGLEnableVertexAttribs`, `ccGLDeleteProgram`, `ccGLDeleteTextureN` so cocos' GL state cache stays in sync, never `ccGLInvalidateStateCache` mid-frame
-- [ ] Color targets are unsized `GL_RGBA` / `GL_UNSIGNED_BYTE` textures
-- [ ] Stencil is `DEPTH24_STENCIL8_OES` when `OES_packed_depth_stencil` is present, else `GL_STENCIL_INDEX8`
-- [ ] Realloc targets only on size change
+- [x] Color targets are unsized `GL_RGBA` / `GL_UNSIGNED_BYTE` textures
+- [x] Stencil is packed `GL_DEPTH24_STENCIL8` when the FBO accepts it, else `GL_STENCIL_INDEX8`
+- [x] Realloc targets only on size change
 - [ ] Two-texture ping-pong per target
-- [ ] Clears run with scissor off and write masks forced on, then restore
+- [x] Clears run with scissor off and write masks forced on, then restore
 - [ ] Failed program or target logs once and the fx is skipped, never retried per frame
 - [x] No blit, `glCopyTex*`, VAOs or sized color formats (GLES2)
 - [x] Portability lint in CI (port `check_portability.py` from Better Visuals)
@@ -69,13 +69,13 @@ namespace imeslib::vfx {
 - [ ] `#include "file.glsl"` with `#line` remap, ported from the vfxtest loader
 - [ ] Stdlib `imeslib/hash`, `noise`, `sdf`, `color`, `easing`, all ES 1.00 safe
 - [ ] Noise vendored from stegu webgl-noise, sdf from Inigo Quilez, check both licenses, keep license headers in the files and credit in `about.md`, no lygia
-- [ ] Find dependent mods with `DependencyLoadedEvent`, register every `*.fsh` in their resources as `modid/name` (file name without `.fsh`)
+- [x] Find dependent mods with a scan of loaded mods at startup and `ModStateEvent` after, register every `*.fsh` in their resources as `modid/name` (file name without `.fsh`)
 - [ ] `resources.files` copies flat, shader file names must be unique per mod
 - [ ] Optional `.json` sidecar with param defaults and ranges
 - [ ] `vfx::load(name, file, params) -> Result<>` for runtime sources
 - [x] `vfx::shaders()`
-- [ ] Shaders are public, any mod can create fx from `modid/name`
-- [ ] Sources load through `CCFileUtils::fullPathForFilename("modid/name.fsh", true)` so texture packs can replace them
+- [x] Shaders are public, any mod can create fx from `modid/name`
+- [x] Sources load through `CCFileUtils::fullPathForFilename("modid/name.fsh", true)` so texture packs can replace them
 - [x] Compile error -> `Err` with GL log, file and line
 - [ ] More than 16 vec4 fragment uniforms or 8 samplers (GLES2 minimums) -> `Err` on every platform
 
@@ -102,10 +102,10 @@ namespace imeslib::vfx {
 
 ## Fx
 
-- [ ] `Fx::create(shader, params) -> Result<Fx>`
+- [x] `Fx::create(shader, params) -> Result<Fx>`
 - [ ] `Fx::create({shaderA, shaderB}, params)` runs the steps in order, each reads the previous output
 - [ ] Steps show, hide, fade and suppress as one fx
-- [ ] `fx.addTarget(target)` / `fx.removeTarget(target)`, adding one it already has does nothing
+- [x] `fx.addTarget(target)` / `fx.removeTarget(target)`, adding one it already has updates it in place
 - [ ] One fx on several targets renders once per target with shared params and clock, ping-pong textures reused
 - [ ] Fx on one target chain by priority, each reads the previous output
 - [ ] `fx.setPriority(Priority::VeryLate)` with `geode::Priority` values, default `Normal`, lower runs first, equal runs in creation order
@@ -113,7 +113,7 @@ namespace imeslib::vfx {
 - [ ] `fx.show(fade)` / `fx.hide(fade)`
 - [ ] `fx.pause()` / `fx.resume()` freeze and unfreeze its clock and tweens
 - [ ] `fx.setPersist(true)` keeps the fx alive when its targets die
-- [ ] `fx.destroy()`
+- [x] `fx.destroy()`
 - [ ] `fx.isValid()` / `fx.isShown()` / `fx.isPaused()`
 - [ ] `vfx::StateEvent` as `Event<StateEvent, bool(State), void(uint64_t fx)>`, sent from the main thread only
 - [ ] `fx.onState(geode::Function) -> ListenerHandle` is a one-line wrapper over it
@@ -138,7 +138,7 @@ namespace imeslib::vfx {
 - [ ] `Game` targets are removed on level exit, node targets with the node
 - [ ] Level exit via a `GJBaseGameLayer` destructor hook and a `WeakRef` poll of the game layer, never `PlayLayer::onExit` (pause calls it)
 - [ ] Fx dies when its last target dies, unless persisted
-- [ ] `removeTarget` never kills the fx, an fx with no targets just idles
+- [x] `removeTarget` never kills the fx, an fx with no targets just idles
 - [ ] Clock runs on game time when every target is in the game layer, else real time
 - [ ] Game time is the change of `m_gameState.m_totalTime` around a `GJBaseGameLayer::update` hook, so pause, editor playtest pause and time warp apply
 - [ ] Real time is `CCDirector::getDeltaTime()`, not scheduler dt (time warp scales that)
@@ -163,7 +163,7 @@ namespace imeslib::vfx {
 
 ## Debugging
 
-- [ ] `vfx::list()`
+- [x] `vfx::list()`
 - [ ] `vfx::reload(name)` keeps running fx and params
 
 ## Release

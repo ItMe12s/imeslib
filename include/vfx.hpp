@@ -29,18 +29,6 @@ namespace imeslib::vfx {
         cocos2d::ccColor4F, std::vector<float>, Texture>;
     using Params = std::vector<std::pair<std::string, Value>>;
 
-    // Handle
-    struct Fx {
-        uint32_t id = 0;
-        uint32_t gen = 0;
-
-        static geode::Result<Fx> create(
-            std::string shader, Params params = {}, geode::Mod* caller = geode::Mod::get()
-        );
-        void destroy() const;
-        bool isValid() const;
-    };
-
     // Targets
     struct Game {
         bool hud = false;
@@ -77,6 +65,23 @@ namespace imeslib::vfx {
         Destroyed
     };
 
+    // Handle
+    struct Fx {
+        uint32_t id = 0;
+        uint32_t gen = 0;
+
+        static geode::Result<Fx> create(
+            std::string shader, Params params = {}, geode::Mod* caller = geode::Mod::get()
+        );
+        void destroy() const;
+        bool isValid() const;
+        void addTarget(Target target) const;
+        void removeTarget(Target target) const;
+        void show(Fade fade = {}) const;
+        void hide(Fade fade = {}) const;
+        bool isShown() const;
+    };
+
     // Exports
     GEODE_EVENT_EXPORT(int, apiVersion, (), ());
     GEODE_EVENT_EXPORT(std::vector<std::string>, shaders, (), ());
@@ -89,6 +94,11 @@ namespace imeslib::vfx {
         );
         GEODE_EVENT_EXPORT(void, destroy, (Fx fx), (fx));
         GEODE_EVENT_EXPORT(bool, isValid, (Fx fx), (fx));
+        GEODE_EVENT_EXPORT(void, addTarget, (Fx fx, Target target), (fx, target));
+        GEODE_EVENT_EXPORT(void, removeTarget, (Fx fx, Target target), (fx, target));
+        GEODE_EVENT_EXPORT(void, show, (Fx fx, Fade fade), (fx, fade));
+        GEODE_EVENT_EXPORT(void, hide, (Fx fx, Fade fade), (fx, fade));
+        GEODE_EVENT_EXPORT(bool, isShown, (Fx fx), (fx));
         GEODE_EVENT_EXPORT(
             geode::Result<>, load, (geode::Mod * caller, std::string name, File file),
             (caller, name, file)
@@ -106,6 +116,26 @@ namespace imeslib::vfx {
 
     inline bool Fx::isValid() const {
         return detail::isValid(*this);
+    }
+
+    inline void Fx::addTarget(Target target) const {
+        detail::addTarget(*this, std::move(target));
+    }
+
+    inline void Fx::removeTarget(Target target) const {
+        detail::removeTarget(*this, std::move(target));
+    }
+
+    inline void Fx::show(Fade fade) const {
+        detail::show(*this, fade);
+    }
+
+    inline void Fx::hide(Fade fade) const {
+        detail::hide(*this, fade);
+    }
+
+    inline bool Fx::isShown() const {
+        return detail::isShown(*this);
     }
 
     inline geode::Result<> load(std::string name, File file, geode::Mod* caller = geode::Mod::get()) {

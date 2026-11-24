@@ -8,6 +8,7 @@
 #include <Geode/utils/file.hpp>
 #include <algorithm>
 #include <map>
+#include <set>
 
 using namespace geode::prelude;
 
@@ -23,6 +24,8 @@ namespace imeslib {
         std::string shader;
         Mod* owner = nullptr;
         vfx::Params params;
+        std::vector<vfx::Target> targets;
+        bool shown = false;
         uint32_t gen = 0;
         bool alive = false;
     };
@@ -35,6 +38,20 @@ namespace imeslib {
         if (fx.id == 0 || fx.id > slots.size()) return nullptr;
         auto& slot = slots[fx.id - 1];
         return slot.alive && slot.gen == fx.gen ? &slot : nullptr;
+    }
+
+    static Slot* findOrWarn(vfx::Fx fx, char const* function) {
+        auto slot = find(fx);
+        static std::set<std::string, std::less<>> warned;
+        if (!slot && warned.emplace(function).second)
+            log::warn("{} called with an invalid fx", function);
+        return slot;
+    }
+
+    static bool sameTarget(vfx::Target const& a, vfx::Target const& b) {
+        if (a.index() != b.index()) return false;
+        auto const* x = std::get_if<vfx::Node>(&a);
+        return !x || x->node.lock().data() == std::get<vfx::Node>(b).node.lock().data();
     }
 
     // Shader loading
@@ -89,7 +106,16 @@ std::vector<std::string> imeslib::vfx::list() {
     std::vector<std::string> fx;
     for (size_t i = 0; i < slots.size(); i++) {
         if (slots[i].alive)
-            fx.push_back(fmt::format("{} #{} ({})", slots[i].shader, i + 1, slots[i].owner->getID()));
+            fx.push_back(
+                fmt::format(
+                    "{} #{} ({}) {} targets {}",
+                    slots[i].shader,
+                    i + 1,
+                    slots[i].owner->getID(),
+                    slots[i].shown ? "shown" : "hidden",
+                    slots[i].targets.size()
+                )
+            );
     }
     return fx;
 }
@@ -104,7 +130,13 @@ Result<imeslib::vfx::Fx> imeslib::vfx::detail::create(Mod* caller, std::string s
 
     auto slot = std::ranges::find(slots, false, &Slot::alive);
     if (slot == slots.end()) slot = slots.emplace(slots.end());
-    *slot = {std::move(shader), caller, std::move(params), slot->gen, true};
+    *slot = {
+        .shader = std::move(shader),
+        .owner = caller,
+        .params = std::move(params),
+        .gen = slot->gen,
+        .alive = true,
+    };
     return Ok(Fx{static_cast<uint32_t>(slot - slots.begin() + 1), slot->gen});
 }
 
@@ -114,6 +146,37 @@ void imeslib::vfx::detail::destroy(Fx fx) {
 
 bool imeslib::vfx::detail::isValid(Fx fx) {
     return find(fx) != nullptr;
+}
+
+void imeslib::vfx::detail::addTarget(Fx fx, Target target) {
+    auto slot = findOrWarn(fx, "addTarget");
+    if (!slot) return;
+    auto match = std::ranges::find_if(slot->targets, [&](auto const& t) {
+        return sameTarget(t, target);
+    });
+    if (match == slot->targets.end()) slot->targets.push_back(std::move(target));
+    else *match = std::move(target);
+}
+
+void imeslib::vfx::detail::removeTarget(Fx fx, Target target) {
+    auto slot = findOrWarn(fx, "removeTarget");
+    if (!slot) return;
+    std::erase_if(slot->targets, [&](auto const& t) {
+        return sameTarget(t, target);
+    });
+}
+
+void imeslib::vfx::detail::show(Fx fx, Fade) {
+    if (auto slot = findOrWarn(fx, "show")) slot->shown = true;
+}
+
+void imeslib::vfx::detail::hide(Fx fx, Fade) {
+    if (auto slot = findOrWarn(fx, "hide")) slot->shown = false;
+}
+
+bool imeslib::vfx::detail::isShown(Fx fx) {
+    auto slot = find(fx);
+    return slot && slot->shown;
 }
 
 Result<> imeslib::vfx::detail::load(Mod* caller, std::string name, File shader) {
