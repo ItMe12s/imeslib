@@ -12,6 +12,8 @@
 using namespace geode::prelude;
 
 namespace imeslib {
+
+    // Types
     struct Shader {
         std::string file;
         GLuint program = 0;
@@ -25,6 +27,7 @@ namespace imeslib {
         bool alive = false;
     };
 
+    // Registry
     static std::map<std::string, Shader> registry;
     static std::vector<Slot> slots;
 
@@ -34,6 +37,7 @@ namespace imeslib {
         return slot.alive && slot.gen == fx.gen ? &slot : nullptr;
     }
 
+    // Shader loading
     static Result<GLuint> compileFile(std::string const& filename) {
         auto path = CCFileUtils::get()->fullPathForFilename(filename.c_str(), true);
         auto where = [&](std::string error) {
@@ -57,6 +61,7 @@ namespace imeslib {
     }
 } // namespace imeslib
 
+// Startup
 $execute {
     for (auto mod : Loader::get()->getAllMods()) {
         if (mod->isLoaded()) imeslib::addShaders(mod);
@@ -68,6 +73,7 @@ $execute {
         .leak();
 }
 
+// Exports
 int imeslib::vfx::apiVersion() {
     return 1;
 }

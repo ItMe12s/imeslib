@@ -1,9 +1,12 @@
 #pragma once
 
+#include <Geode/cocos/include/ccTypes.h>
 #include <Geode/cocos/platform/CCGL.h>
 #include <array>
 
 namespace imeslib {
+
+    // State guard
     class GlGuard {
     public:
         GlGuard();
@@ -46,5 +49,24 @@ namespace imeslib {
         std::array<GLboolean, 5> m_enables = {};
     };
 
+    // Render target
+    class RenderTarget {
+    public:
+        bool resize(GLsizei width, GLsizei height);
+        void bind();
+        void clear(cocos2d::ccColor4F color);
+        GLuint texture() const;
+        void release();
+
+    private:
+        GLuint m_texture = 0;
+        GLuint m_framebuffer = 0;
+        GLuint m_stencil = 0;
+        GLsizei m_width = 0;
+        GLsizei m_height = 0;
+        bool m_broken = false;
+    };
+
+    // Quad
     void drawQuad();
 } // namespace imeslib

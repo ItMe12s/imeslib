@@ -6,6 +6,8 @@
 using namespace geode::prelude;
 
 namespace imeslib {
+
+// Platform
 #ifdef GEODE_IS_MOBILE
     constexpr std::string_view version = "#version 100\n";
     constexpr std::string_view precision =
@@ -23,6 +25,7 @@ namespace imeslib {
     constexpr std::string_view precision = "";
 #endif
 
+    // Shader sources
     constexpr std::string_view vertexSource =
         "attribute vec4 a_position;\n"
         "attribute vec2 a_texCoord;\n"
@@ -47,6 +50,7 @@ namespace imeslib {
         "    gl_FragColor = effect(texture2D(u_scene, v_uv), v_uv);\n"
         "}\n";
 
+    // Compile helpers
     static std::string infoLog(GLuint name, bool shader) {
         GLint length = 0;
         shader ? glGetShaderiv(name, GL_INFO_LOG_LENGTH, &length) :
@@ -80,6 +84,7 @@ namespace imeslib {
         return Err(log);
     }
 
+    // Program
     Result<GLuint> compileProgram(std::string_view effect) {
         std::string_view extension = "";
 #ifdef GEODE_IS_MOBILE

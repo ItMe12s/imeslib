@@ -13,6 +13,8 @@
 #define MY_MOD_ID "imes.imeslib"
 
 namespace imeslib::vfx {
+
+    // Types
     struct Frame {
         std::string name;
     };
@@ -27,6 +29,7 @@ namespace imeslib::vfx {
         cocos2d::ccColor4F, std::vector<float>, Texture>;
     using Params = std::vector<std::pair<std::string, Value>>;
 
+    // Handle
     struct Fx {
         uint32_t id = 0;
         uint32_t gen = 0;
@@ -38,6 +41,7 @@ namespace imeslib::vfx {
         bool isValid() const;
     };
 
+    // Targets
     struct Game {
         bool hud = false;
     };
@@ -51,6 +55,7 @@ namespace imeslib::vfx {
 
     using Target = std::variant<Game, Scene, Node>;
 
+    // Options
     struct Fade {
         float time = 0.f;
         EasingType easing = EasingType::None;
@@ -72,6 +77,7 @@ namespace imeslib::vfx {
         Destroyed
     };
 
+    // Exports
     GEODE_EVENT_EXPORT(int, apiVersion, (), ());
     GEODE_EVENT_EXPORT(std::vector<std::string>, shaders, (), ());
     GEODE_EVENT_EXPORT(std::vector<std::string>, list, (), ());
@@ -89,6 +95,7 @@ namespace imeslib::vfx {
         );
     } // namespace detail
 
+    // Wrappers
     inline geode::Result<Fx> Fx::create(std::string shader, Params params, geode::Mod* caller) {
         return detail::create(caller, std::move(shader), std::move(params));
     }

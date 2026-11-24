@@ -5,15 +5,19 @@
 using namespace geode::prelude;
 
 namespace imeslib {
+
+    // Constants
     constexpr std::array<GLuint, 3> attribSlots =
         {kCCVertexAttrib_Position, kCCVertexAttrib_Color, kCCVertexAttrib_TexCoords};
     constexpr std::array<GLenum, 5> enableCaps =
         {GL_BLEND, GL_DEPTH_TEST, GL_STENCIL_TEST, GL_SCISSOR_TEST, GL_CULL_FACE};
 
+    // Helpers
     static void setEnabled(GLenum cap, bool on) {
         on ? glEnable(cap) : glDisable(cap);
     }
 
+    // State guard
     GlGuard::GlGuard() {
         glGetIntegerv(GL_CURRENT_PROGRAM, &m_program);
         glGetIntegerv(GL_ACTIVE_TEXTURE, &m_activeTexture);
@@ -104,6 +108,78 @@ namespace imeslib {
         }
     }
 
+    // Render target
+    bool RenderTarget::resize(GLsizei width, GLsizei height) {
+        if (m_broken || width <= 0 || height <= 0) return false;
+        if (m_texture && width == m_width && height == m_height) return true;
+        if (!m_texture) {
+            glGenTextures(1, &m_texture);
+            glGenFramebuffers(1, &m_framebuffer);
+            glGenRenderbuffers(1, &m_stencil);
+        }
+
+        ccGLBindTexture2DN(0, m_texture);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+
+        glBindFramebuffer(GL_FRAMEBUFFER, m_framebuffer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_texture, 0);
+        glBindRenderbuffer(GL_RENDERBUFFER, m_stencil);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, width, height);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, m_stencil);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, m_stencil);
+        auto status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+        if (status != GL_FRAMEBUFFER_COMPLETE) {
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, 0);
+            glRenderbufferStorage(GL_RENDERBUFFER, GL_STENCIL_INDEX8, width, height);
+            glFramebufferRenderbuffer(
+                GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, m_stencil
+            );
+            status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+        }
+        if (status != GL_FRAMEBUFFER_COMPLETE) {
+            log::error("RenderTarget incomplete: status 0x{:X}, size {}x{}", status, width, height);
+            m_broken = true;
+            release();
+            return false;
+        }
+        m_width = width;
+        m_height = height;
+        return true;
+    }
+
+    void RenderTarget::bind() {
+        glBindFramebuffer(GL_FRAMEBUFFER, m_framebuffer);
+        glViewport(0, 0, m_width, m_height);
+    }
+
+    void RenderTarget::clear(cocos2d::ccColor4F color) {
+        glDisable(GL_SCISSOR_TEST);
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        glDepthMask(GL_TRUE);
+        glStencilMask(0xFF);
+        glClearColor(color.r, color.g, color.b, color.a);
+        glClearDepth(1);
+        glClearStencil(0);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+    }
+
+    GLuint RenderTarget::texture() const {
+        return m_texture;
+    }
+
+    void RenderTarget::release() {
+        if (m_texture) ccGLDeleteTextureN(0, m_texture);
+        if (m_framebuffer) glDeleteFramebuffers(1, &m_framebuffer);
+        if (m_stencil) glDeleteRenderbuffers(1, &m_stencil);
+        m_texture = m_framebuffer = m_stencil = 0;
+        m_width = m_height = 0;
+    }
+
+    // Quad
     struct QuadVertex {
         GLfloat x, y, u, v;
     };
