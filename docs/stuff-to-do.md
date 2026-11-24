@@ -56,8 +56,8 @@ namespace imeslib::vfx {
 - [ ] Two-texture ping-pong per target
 - [ ] Clears run with scissor off and write masks forced on, then restore
 - [ ] Failed program or target logs once and the fx is skipped, never retried per frame
-- [ ] No blit, `glCopyTex*`, VAOs or sized color formats (GLES2)
-- [ ] Portability lint in CI (port `check_portability.py` from Better Visuals)
+- [x] No blit, `glCopyTex*`, VAOs or sized color formats (GLES2)
+- [x] Portability lint in CI (port `check_portability.py` from Better Visuals)
 
 ## Shaders
 

@@ -30,7 +30,6 @@ CMakeUserPresets.json
 # Other
 .cache/
 __pycache__/
-tools/
 
 # graphify
 /graphify-out/

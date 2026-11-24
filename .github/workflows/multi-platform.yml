@@ -7,6 +7,17 @@ on:
       - "**"
 
 jobs:
+  portability:
+    name: Portability
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check GLES2 portability
+        shell: pwsh
+        run: ./tools/check.ps1
+
   build:
     strategy:
       fail-fast: false
