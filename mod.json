@@ -20,5 +20,10 @@
 		"homepage": "https://imes.in.th/",
 		"community": "https://discord.gg/E8f6D6XqbW",
 		"source": "https://github.com/ItMe12s/imeslib"
+	},
+	"api": {
+		"include": [
+			"include/vfx.hpp"
+		]
 	}
 }
