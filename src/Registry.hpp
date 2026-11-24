@@ -24,6 +24,8 @@ namespace imeslib {
         uint32_t gen = 0;
         bool alive = false;
         uint64_t created = 0;
+        float time = 0.f;
+        float delta = 0.f;
     };
 
     // Registry

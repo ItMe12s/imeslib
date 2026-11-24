@@ -53,7 +53,7 @@ namespace imeslib::vfx {
 - [x] Color targets are unsized `GL_RGBA` / `GL_UNSIGNED_BYTE` textures
 - [x] Stencil is packed `GL_DEPTH24_STENCIL8` when the FBO accepts it, else `GL_STENCIL_INDEX8`
 - [x] Realloc targets only on size change
-- [ ] Two-texture ping-pong per target
+- [x] Two-texture ping-pong per target
 - [x] Clears run with scissor off and write masks forced on, then restore
 - [x] Failed program or target logs once and the fx is skipped, never retried per frame
 - [x] No blit, `glCopyTex*`, VAOs or sized color formats (GLES2)

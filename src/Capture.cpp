@@ -20,7 +20,13 @@ namespace imeslib {
     static RenderTarget pingTarget;
 
     // Slots
-    static std::vector<GLuint> sceneChain() {
+    struct Pass {
+        GLuint program;
+        float time;
+        float delta;
+    };
+
+    static std::vector<Pass> sceneChain() {
         std::vector<Slot const*> found;
         for (auto const& slot : slots) {
             if (slot.alive && slot.shown && std::ranges::any_of(slot.targets, [](auto const& t) {
@@ -29,13 +35,13 @@ namespace imeslib {
                 found.push_back(&slot);
         }
         std::ranges::sort(found, {}, &Slot::created);
-        std::vector<GLuint> programs;
+        std::vector<Pass> passes;
         for (auto slot : found) {
             auto shader = registry.find(slot->shader);
             if (shader != registry.end() && shader->second.program)
-                programs.push_back(shader->second.program);
+                passes.push_back({shader->second.program, slot->time, slot->delta});
         }
-        return programs;
+        return passes;
     }
 
     // Composite
@@ -49,7 +55,8 @@ namespace imeslib {
         glDisable(GL_BLEND);
     }
 
-    static void drawPass(GLuint program, GLuint source, GLsizei w, GLsizei h) {
+    static void drawPass(Pass const& pass, GLuint source, GLsizei w, GLsizei h) {
+        auto program = pass.program;
         ccGLUseProgram(program);
         glUniform1i(glGetUniformLocation(program, "u_scene"), 0);
         glUniform2f(
@@ -60,8 +67,8 @@ namespace imeslib {
             1.f / static_cast<float>(w),
             1.f / static_cast<float>(h)
         );
-        glUniform1f(glGetUniformLocation(program, "u_time"), 0.f);
-        glUniform1f(glGetUniformLocation(program, "u_delta"), 0.f);
+        glUniform1f(glGetUniformLocation(program, "u_time"), pass.time);
+        glUniform1f(glGetUniformLocation(program, "u_delta"), pass.delta);
         ccGLBindTexture2DN(0, source);
         drawQuad();
     }
@@ -96,7 +103,7 @@ class $modify(CaptureNode, CCNode) {
     void visit() {
         auto chain = imeslib::capturing ||
                 static_cast<CCNode*>(this) != CCDirector::get()->getRunningScene() ?
-            std::vector<GLuint>{} :
+            std::vector<imeslib::Pass>{} :
             imeslib::sceneChain();
         if (chain.empty()) return CCNode::visit();
 
@@ -137,9 +144,9 @@ class $modify(CaptureNode, CCNode) {
         imeslib::setDrawState();
         auto source = &imeslib::sceneTarget;
         auto dest = &imeslib::pingTarget;
-        for (auto program : chain | std::views::take(count - 1)) {
+        for (auto const& pass : chain | std::views::take(count - 1)) {
             dest->bind();
-            imeslib::drawPass(program, source->texture(), w, h);
+            imeslib::drawPass(pass, source->texture(), w, h);
             std::swap(source, dest);
         }
         glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
