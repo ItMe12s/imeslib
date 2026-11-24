@@ -23,6 +23,7 @@ namespace imeslib {
     static bool queued = false;
     static Capture sceneCapture;
     static Capture gameCapture;
+    static Capture hudCapture;
     static RenderTarget pingTarget;
 
     // Chain
@@ -32,13 +33,21 @@ namespace imeslib {
         float delta;
     };
 
-    template <class T>
-    static std::vector<Pass> chainOf() {
+    static bool isScene(vfx::Target const& target) {
+        return std::holds_alternative<vfx::Scene>(target);
+    }
+
+    static auto isGame(bool hud) {
+        return [hud](vfx::Target const& target) {
+            auto game = std::get_if<vfx::Game>(&target);
+            return game && game->hud == hud;
+        };
+    }
+
+    static std::vector<Pass> chainOf(auto&& match) {
         std::vector<Slot const*> found;
         for (auto const& slot : slots) {
-            if (slot.alive && slot.shown && std::ranges::any_of(slot.targets, [](auto const& t) {
-                    return std::holds_alternative<T>(t);
-                }))
+            if (slot.alive && slot.shown && std::ranges::any_of(slot.targets, match))
                 found.push_back(&slot);
         }
         std::ranges::sort(found, {}, &Slot::created);
@@ -146,8 +155,8 @@ namespace imeslib {
         queued = true;
         queueInMainThread([] {
             queued = false;
-            toggle(sceneCapture.hook, !chainOf<vfx::Scene>().empty());
-            toggle(gameCapture.hook, !chainOf<vfx::Game>().empty());
+            toggle(sceneCapture.hook, !chainOf(isScene).empty());
+            toggle(gameCapture.hook, !chainOf(isGame(false)).empty() || !chainOf(isGame(true)).empty());
         });
     }
 
@@ -174,7 +183,7 @@ class $modify(CaptureNode, CCNode) {
         auto running = static_cast<CCNode*>(this) == CCDirector::get()->getRunningScene();
         imeslib::capture(
             imeslib::sceneCapture,
-            running ? imeslib::chainOf<imeslib::vfx::Scene>() : std::vector<imeslib::Pass>{},
+            running ? imeslib::chainOf(imeslib::isScene) : std::vector<imeslib::Pass>{},
             false,
             [this] {
                 CCNode::visit();
@@ -189,8 +198,28 @@ class $modify(CaptureGame, GJBaseGameLayer) {
     }
 
     void visit() {
-        imeslib::capture(imeslib::gameCapture, imeslib::chainOf<imeslib::vfx::Game>(), true, [this] {
-            GJBaseGameLayer::visit();
-        });
+        auto noHud = imeslib::chainOf(imeslib::isGame(false));
+        imeslib::capture(
+            imeslib::hudCapture, imeslib::chainOf(imeslib::isGame(true)), true, [this, &noHud] {
+                if (noHud.empty()) return GJBaseGameLayer::visit();
+                sortAllChildren();
+                std::vector<Ref<CCNode>> hud;
+                for (auto child : getChildrenExt()) {
+                    if (child->getZOrder() > 2 && child->isVisible()) hud.emplace_back(child);
+                }
+                for (auto& child : hud)
+                    child->setVisible(false);
+                imeslib::capture(imeslib::gameCapture, noHud, true, [this] {
+                    GJBaseGameLayer::visit();
+                });
+                for (auto& child : hud)
+                    child->setVisible(true);
+                kmGLPushMatrix();
+                transform();
+                for (auto& child : hud)
+                    child->visit();
+                kmGLPopMatrix();
+            }
+        );
     }
 };
