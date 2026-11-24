@@ -33,8 +33,9 @@ namespace imeslib {
         float delta;
     };
 
-    static bool isScene(vfx::Target const& target) {
-        return std::holds_alternative<vfx::Scene>(target);
+    template <class T>
+    static bool holds(vfx::Target const& target) {
+        return std::holds_alternative<T>(target);
     }
 
     static auto isGame(bool hud) {
@@ -58,6 +59,12 @@ namespace imeslib {
                 passes.push_back({shader->second.program, slot->time, slot->delta});
         }
         return passes;
+    }
+
+    static bool anyShown(auto&& match) {
+        return std::ranges::any_of(slots, [&](Slot const& slot) {
+            return slot.alive && slot.shown && std::ranges::any_of(slot.targets, match);
+        });
     }
 
     // Composite
@@ -155,8 +162,8 @@ namespace imeslib {
         queued = true;
         queueInMainThread([] {
             queued = false;
-            toggle(sceneCapture.hook, !chainOf(isScene).empty());
-            toggle(gameCapture.hook, !chainOf(isGame(false)).empty() || !chainOf(isGame(true)).empty());
+            toggle(sceneCapture.hook, anyShown(holds<vfx::Scene>));
+            toggle(gameCapture.hook, anyShown(holds<vfx::Game>));
         });
     }
 
@@ -184,7 +191,8 @@ class $modify(CaptureNode, CCNode) {
         auto running = static_cast<CCNode*>(this) == CCDirector::get()->getRunningScene();
         imeslib::capture(
             imeslib::sceneCapture,
-            running ? imeslib::chainOf(imeslib::isScene) : std::vector<imeslib::Pass>{},
+            running ? imeslib::chainOf(imeslib::holds<imeslib::vfx::Scene>) :
+                      std::vector<imeslib::Pass>{},
             false,
             [this] {
                 CCNode::visit();

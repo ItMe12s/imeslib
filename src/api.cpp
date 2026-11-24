@@ -15,12 +15,20 @@ using namespace geode::prelude;
 
 namespace imeslib {
 
+    // Helpers
     static Slot* findOrWarn(vfx::Fx fx, char const* function) {
         auto slot = find(fx);
         static std::set<std::string, std::less<>> warned;
         if (!slot && warned.emplace(function).second)
             log::warn("{} called with an invalid fx", function);
         return slot;
+    }
+
+    static void setShown(vfx::Fx fx, bool shown, char const* function) {
+        auto slot = findOrWarn(fx, function);
+        if (!slot) return;
+        slot->shown = shown;
+        refreshCapture();
     }
 
     static bool sameTarget(vfx::Target const& a, vfx::Target const& b) {
@@ -149,17 +157,11 @@ void imeslib::vfx::detail::removeTarget(Fx fx, Target target) {
 }
 
 void imeslib::vfx::detail::show(Fx fx, Fade) {
-    auto slot = findOrWarn(fx, "show");
-    if (!slot) return;
-    slot->shown = true;
-    imeslib::refreshCapture();
+    setShown(fx, true, "show");
 }
 
 void imeslib::vfx::detail::hide(Fx fx, Fade) {
-    auto slot = findOrWarn(fx, "hide");
-    if (!slot) return;
-    slot->shown = false;
-    imeslib::refreshCapture();
+    setShown(fx, false, "hide");
 }
 
 bool imeslib::vfx::detail::isShown(Fx fx) {
