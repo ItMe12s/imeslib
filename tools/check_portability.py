@@ -6,7 +6,12 @@ from pathlib import Path
 CODE = {".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx", ".inl", ".m", ".mm"}
 SHADERS = {".fsh", ".vsh", ".glsl", ".frag", ".vert"}
 SKIP = {".git", "graphify-out", "_deps", "node_modules"}
-PRELUDE = ("#version 100", "#version 120", "GL_FRAGMENT_PRECISION_HIGH")
+PRELUDE = (
+    "#version 100",
+    "#version 120",
+    "GL_FRAGMENT_PRECISION_HIGH",
+    "#define highp",
+)
 
 BANNED_CODE = {
     "GLEW symbol": r"\bGLEW_[A-Z0-9_]+\b",
@@ -32,6 +37,7 @@ BANNED_SHADER = {
     "global in/out, use varying": r"^\s*(?:in|out)\s+\w+\s+\w+\s*;",
     "layout qualifier": r"\blayout\s*\(",
     "unsigned type": r"\b(?:uint|uvec[234])\b",
+    "precision statement, the prelude sets precision": r"^\s*precision\b",
     "switch": r"\bswitch\b",
     "bit or modulo operator, use mod()": r"<<|>>|(?<!\^)\^(?!\^)|~|(?<!&)&(?!&)|(?<!\|)\|(?!\|)|%",
 }

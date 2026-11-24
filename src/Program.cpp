@@ -15,7 +15,11 @@ namespace imeslib {
         "precision mediump float;\n"
         "#endif\n";
 #else
-    constexpr std::string_view version = "#version 120\n";
+    constexpr std::string_view version =
+        "#version 120\n"
+        "#define lowp\n"
+        "#define mediump\n"
+        "#define highp\n";
     constexpr std::string_view precision = "";
 #endif
 
