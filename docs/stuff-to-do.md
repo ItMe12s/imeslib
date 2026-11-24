@@ -63,7 +63,8 @@ namespace imeslib::vfx {
 ## Shaders
 
 - [x] Author writes `vec4 effect(vec4 scene, vec2 uv)`, imeslib owns `main()`
-- [ ] Transparent targets (`Node`, `Hud`) un-premultiply before `effect()` and re-premultiply after in `main()`, authors never handle alpha
+- [x] Transparent targets (`Node`, `Hud`) un-premultiply before `effect()` and re-premultiply after in `main()`, authors never handle alpha
+- [x] `sceneAt(uv)` samples `u_scene` un-premultiplied, use it over `texture2D(u_scene, uv)`
 - [ ] imeslib applies the fade mix (last step's output with the first step's input), authors never touch `intensity`
 - [ ] GLSL ES 1.00 rules (`texture2D`, const loop bounds, no bit ops)
 - [x] Built-in uniforms `u_time`, `u_delta`, `u_resolution`, `u_texel`, `u_scene`
@@ -93,8 +94,8 @@ namespace imeslib::vfx {
 - [ ] `Game` captures clear to opaque black like GD's default framebuffer
 - [ ] HUD is the game layer's children with z above 2 (UILayer, `EditorUI`, progress bar, labels)
 - [ ] `Game{.hud = false}` hides the HUD during the capture and draws it after the fx with `kmGLPushMatrix`, `transform()`, `visit()`
-- [ ] `Hud{}` runs on the HUD only, between `hud = false` and `hud = true` Game fx, an fx with both `Game{}` and `Hud{}` runs once on each
-- [ ] HUD-only capture clears to transparent and composites premultiplied, same path as node targets
+- [x] `Hud{}` runs on the HUD only, between `hud = false` and `hud = true` Game fx, an fx with both `Game{}` and `Hud{}` runs once on each
+- [x] HUD-only capture clears to transparent and composites premultiplied, same path as node targets
 - [x] `Scene` captures the running scene incl. popups, Geode notifications and the FPS label stay outside
 - [ ] `Node{node, padding}` renders the node subtree into a target sized to its bounds and `padding`, fx runs, result draws in place
 - [ ] Node capture through the same `CCNode::visit` hook, enabled while node fx exist, one set lookup per call

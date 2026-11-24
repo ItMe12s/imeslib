@@ -20,10 +20,17 @@ namespace imeslib {
         bool capturing = false;
     };
 
+    enum class Backdrop {
+        Caller,
+        Black,
+        Transparent
+    };
+
     static bool queued = false;
     static Capture sceneCapture;
     static Capture gameCapture;
     static Capture hudCapture;
+    static Capture fullCapture;
     static RenderTarget pingTarget;
 
     // Chain
@@ -78,7 +85,7 @@ namespace imeslib {
         glDisable(GL_BLEND);
     }
 
-    static void drawPass(Pass const& pass, GLuint source, GLsizei w, GLsizei h) {
+    static void drawPass(Pass const& pass, GLuint source, GLsizei w, GLsizei h, bool transparent) {
         auto program = pass.program;
         ccGLUseProgram(program);
         glUniform1i(glGetUniformLocation(program, "u_scene"), 0);
@@ -92,12 +99,13 @@ namespace imeslib {
         );
         glUniform1f(glGetUniformLocation(program, "u_time"), pass.time);
         glUniform1f(glGetUniformLocation(program, "u_delta"), pass.delta);
+        glUniform1i(glGetUniformLocation(program, "u_transparent"), transparent);
         ccGLBindTexture2DN(0, source);
         drawQuad();
     }
 
     // Capture
-    static void capture(Capture& state, std::vector<Pass> const& chain, bool black, auto&& visit) {
+    static void capture(Capture& state, std::vector<Pass> const& chain, Backdrop backdrop, auto&& visit) {
         if (state.capturing || chain.empty()) return visit();
 
         GlGuard guard;
@@ -117,8 +125,9 @@ namespace imeslib {
             if (ready) {
                 state.target.bind();
                 state.target.clear(
-                    black ? ccColor4F{0.f, 0.f, 0.f, 1.f} :
-                            ccColor4F{clear[0], clear[1], clear[2], clear[3]}
+                    backdrop == Backdrop::Caller ?
+                        ccColor4F{clear[0], clear[1], clear[2], clear[3]} :
+                        ccColor4F{0.f, 0.f, 0.f, backdrop == Backdrop::Black ? 1.f : 0.f}
                 );
             }
         }
@@ -136,18 +145,23 @@ namespace imeslib {
             pingReady = pingTarget.resize(w, h);
         }
         auto count = pingReady ? chain.size() : 1;
+        auto transparent = backdrop == Backdrop::Transparent;
 
         setDrawState();
         auto source = &state.target;
         auto dest = &pingTarget;
         for (auto const& pass : chain | std::views::take(count - 1)) {
             dest->bind();
-            drawPass(pass, source->texture(), w, h);
+            drawPass(pass, source->texture(), w, h, transparent);
             std::swap(source, dest);
         }
         glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
         glViewport(0, 0, w, h);
-        drawPass(chain[count - 1], source->texture(), w, h);
+        if (transparent) {
+            glEnable(GL_BLEND);
+            ccGLBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        }
+        drawPass(chain[count - 1], source->texture(), w, h, transparent);
     }
 
     // Refresh
@@ -163,14 +177,15 @@ namespace imeslib {
         queueInMainThread([] {
             queued = false;
             toggle(sceneCapture.hook, anyShown(holds<vfx::Scene>));
-            toggle(gameCapture.hook, anyShown(holds<vfx::Game>));
+            toggle(gameCapture.hook, anyShown(holds<vfx::Game>) || anyShown(holds<vfx::Hud>));
         });
     }
 
     void releaseCapture(bool deleteNames) {
         for (auto target :
-             {&sceneCapture.target, &gameCapture.target, &hudCapture.target, &pingTarget})
+             {&sceneCapture.target, &gameCapture.target, &hudCapture.target, &fullCapture.target})
             deleteNames ? target->release() : target->forget();
+        deleteNames ? pingTarget.release() : pingTarget.forget();
     }
 
     static void prepare(auto& self, std::string const& name, Hook*& out) {
@@ -199,7 +214,7 @@ class $modify(CaptureNode, CCNode) {
             imeslib::sceneCapture,
             running ? imeslib::chainOf(imeslib::holds<imeslib::vfx::Scene>) :
                       std::vector<imeslib::Pass>{},
-            false,
+            imeslib::Backdrop::Caller,
             [this] {
                 CCNode::visit();
             }
@@ -215,9 +230,13 @@ class $modify(CaptureGame, GJBaseGameLayer) {
     void visit() {
         if (!isVisible()) return GJBaseGameLayer::visit();
         auto noHud = imeslib::chainOf(imeslib::isGame(false));
+        auto hudOnly = imeslib::chainOf(imeslib::holds<imeslib::vfx::Hud>);
         imeslib::capture(
-            imeslib::hudCapture, imeslib::chainOf(imeslib::isGame(true)), true, [this, &noHud] {
-                if (noHud.empty()) return GJBaseGameLayer::visit();
+            imeslib::fullCapture,
+            imeslib::chainOf(imeslib::isGame(true)),
+            imeslib::Backdrop::Black,
+            [&] {
+                if (noHud.empty() && hudOnly.empty()) return GJBaseGameLayer::visit();
                 sortAllChildren();
                 std::vector<Ref<CCNode>> hud;
                 for (auto child : getChildrenExt()) {
@@ -225,16 +244,18 @@ class $modify(CaptureGame, GJBaseGameLayer) {
                 }
                 for (auto& child : hud)
                     child->setVisible(false);
-                imeslib::capture(imeslib::gameCapture, noHud, true, [this] {
+                imeslib::capture(imeslib::gameCapture, noHud, imeslib::Backdrop::Black, [this] {
                     GJBaseGameLayer::visit();
                 });
                 for (auto& child : hud)
                     child->setVisible(true);
-                kmGLPushMatrix();
-                transform();
-                for (auto& child : hud)
-                    child->visit();
-                kmGLPopMatrix();
+                imeslib::capture(imeslib::hudCapture, hudOnly, imeslib::Backdrop::Transparent, [&] {
+                    kmGLPushMatrix();
+                    transform();
+                    for (auto& child : hud)
+                        child->visit();
+                    kmGLPopMatrix();
+                });
             }
         );
     }

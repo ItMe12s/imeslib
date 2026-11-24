@@ -41,7 +41,9 @@ namespace imeslib::vfx {
         float padding = 0.f;
     };
 
-    using Target = std::variant<Game, Scene, Node>;
+    struct Hud {};
+
+    using Target = std::variant<Game, Scene, Node, Hud>;
 
     // Options
     struct Fade {

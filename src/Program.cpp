@@ -42,12 +42,18 @@ namespace imeslib {
         "uniform float u_delta;\n"
         "uniform vec2 u_resolution;\n"
         "uniform vec2 u_texel;\n"
+        "uniform bool u_transparent;\n"
         "varying vec2 v_uv;\n"
+        "vec4 sceneAt(vec2 uv) {\n"
+        "    vec4 c = texture2D(u_scene, uv);\n"
+        "    return u_transparent ? vec4(c.rgb / max(c.a, 0.0001), c.a) : c;\n"
+        "}\n"
         "#line 0\n";
 
     constexpr std::string_view fragmentMain =
         "\nvoid main() {\n"
-        "    gl_FragColor = effect(texture2D(u_scene, v_uv), v_uv);\n"
+        "    vec4 color = effect(sceneAt(v_uv), v_uv);\n"
+        "    gl_FragColor = u_transparent ? vec4(color.rgb * color.a, color.a) : color;\n"
         "}\n";
 
     // Compile helpers
