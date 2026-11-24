@@ -34,20 +34,20 @@ namespace imeslib::vfx {
 
 ## Setup
 
-- [ ] mod.json `"api": {"include": ["include/vfx.hpp"]}`
-- [ ] Header does `#define MY_MOD_ID "imes.imeslib"` before including `<Geode/loader/EventExport.hpp>`, one `.cpp` defines `GEODE_DEFINE_EVENT_EXPORTS`
-- [ ] Exports are free functions taking `Fx` by value, `Fx` methods are inline forwarders (exports can't be const members)
-- [ ] Exported signatures only use comma-free aliases (`Params`, `Value`, `Target`)
-- [ ] Wrappers take `Mod* caller = Mod::get()` as a default argument so imeslib knows the owner
-- [ ] `vfx::apiVersion()` export, returns 0 when imeslib is missing
+- [x] mod.json `"api": {"include": ["include/vfx.hpp"]}`
+- [x] Header does `#define MY_MOD_ID "imes.imeslib"` before including `<Geode/loader/EventExport.hpp>`, one `.cpp` defines `GEODE_DEFINE_EVENT_EXPORTS`
+- [x] Exports are free functions taking `Fx` by value, `Fx` methods are inline forwarders (exports can't be const members)
+- [x] Exported signatures only use comma-free aliases (`Params`, `Value`, `Target`)
+- [x] Wrappers take `Mod* caller = Mod::get()` as a default argument so imeslib knows the owner
+- [x] `vfx::apiVersion()` export, returns 0 when imeslib is missing
 - [ ] `imeslibtester/` mod with imeslib as an optional dependency, uses every API (targets, steps, priority, suppress, context loss)
 
 ## GL base
 
-- [ ] Compile with raw GL
-- [ ] Prelude `#version 100` on mobile, `#version 120` on desktop
-- [ ] `highp` when `GL_FRAGMENT_PRECISION_HIGH`, else `mediump`
-- [ ] `GL_OES_standard_derivatives` enabled on mobile when present, no other extensions
+- [x] Compile with raw GL
+- [x] Prelude `#version 100` on mobile, `#version 120` on desktop
+- [x] `highp` when `GL_FRAGMENT_PRECISION_HIGH`, else `mediump`
+- [x] `GL_OES_standard_derivatives` enabled on mobile when present, no other extensions
 - [ ] Full GL state guard ported from Better Visuals, extended with blend func, write masks, scissor box, active texture unit
 - [ ] Bind, restore and delete through `ccGLUseProgram`, `ccGLBindTexture2DN`, `ccGLBlendFunc`, `ccGLEnableVertexAttribs`, `ccGLDeleteProgram`, `ccGLDeleteTextureN` so cocos' GL state cache stays in sync, never `ccGLInvalidateStateCache` mid-frame
 - [ ] Color targets are unsized `GL_RGBA` / `GL_UNSIGNED_BYTE` textures
@@ -61,7 +61,7 @@ namespace imeslib::vfx {
 
 ## Shaders
 
-- [ ] Author writes `vec4 effect(vec4 scene, vec2 uv)`, imeslib owns `main()`
+- [x] Author writes `vec4 effect(vec4 scene, vec2 uv)`, imeslib owns `main()`
 - [ ] imeslib applies the fade mix (last step's output with the first step's input), authors never touch `intensity`
 - [ ] GLSL ES 1.00 rules (`texture2D`, const loop bounds, no bit ops)
 - [ ] Built-in uniforms `u_time`, `u_delta`, `u_resolution`, `u_texel`, `u_scene`
@@ -73,10 +73,10 @@ namespace imeslib::vfx {
 - [ ] `resources.files` copies flat, shader file names must be unique per mod
 - [ ] Optional `.json` sidecar with param defaults and ranges
 - [ ] `vfx::load(name, file, params) -> Result<>` for runtime sources
-- [ ] `vfx::shaders()`
+- [x] `vfx::shaders()`
 - [ ] Shaders are public, any mod can create fx from `modid/name`
 - [ ] Sources load through `CCFileUtils::fullPathForFilename("modid/name.fsh", true)` so texture packs can replace them
-- [ ] Compile error -> `Err` with GL log, file and line
+- [x] Compile error -> `Err` with GL log, file and line
 - [ ] More than 16 vec4 fragment uniforms or 8 samplers (GLES2 minimums) -> `Err` on every platform
 
 ## Capture
