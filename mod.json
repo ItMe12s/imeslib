@@ -1,0 +1,24 @@
+{
+	"geode": "6.0.0-beta.3",
+	"gd": {
+		"win": "2.2091",
+		"android": "2.2091",
+		"mac": "2.2091",
+		"ios": "2.2091"
+	},
+	"id": "imes.imeslib",
+	"name": "imeslib",
+	"version": "v1.0.0",
+	"developer": "imes",
+	"description": "custom rendering pipeline and shaders",
+	"tags": [
+		"universal",
+		"offline",
+		"developer"
+	],
+	"links": {
+		"homepage": "https://imes.in.th/",
+		"community": "https://discord.gg/E8f6D6XqbW",
+		"source": "https://github.com/ItMe12s/imeslib"
+	}
+}
