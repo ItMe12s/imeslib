@@ -180,6 +180,7 @@ class $modify(CaptureNode, CCNode) {
     }
 
     void visit() {
+        if (!isVisible()) return CCNode::visit();
         auto running = static_cast<CCNode*>(this) == CCDirector::get()->getRunningScene();
         imeslib::capture(
             imeslib::sceneCapture,
@@ -198,6 +199,7 @@ class $modify(CaptureGame, GJBaseGameLayer) {
     }
 
     void visit() {
+        if (!isVisible()) return GJBaseGameLayer::visit();
         auto noHud = imeslib::chainOf(imeslib::isGame(false));
         imeslib::capture(
             imeslib::hudCapture, imeslib::chainOf(imeslib::isGame(true)), true, [this, &noHud] {
