@@ -29,9 +29,14 @@ namespace imeslib {
             log::warn("{} ({}): {} {}", slot.shader, slot.owner->getID(), what, key);
     }
 
+    static void sendState(vfx::Fx fx, vfx::State state) {
+        vfx::StateEvent(vfx::detail::key(fx)).send(state);
+    }
+
     static void setShown(vfx::Fx fx, bool shown, vfx::TweenInfo info, char const* function) {
         auto slot = findOrWarn(fx, function);
         if (!slot) return;
+        auto changed = slot->shown != shown;
         slot->shown = shown;
         auto target = shown ? 1.f : 0.f;
         info.time = std::max(info.time, 0.f);
@@ -42,6 +47,7 @@ namespace imeslib {
         }
         else slot->fadeTween = Tween{slot->fade, target, info};
         refreshCapture();
+        if (changed) sendState(fx, shown ? vfx::State::Shown : vfx::State::Hidden);
     }
 
     static bool sameTarget(vfx::Target const& a, vfx::Target const& b) {
@@ -109,6 +115,7 @@ void imeslib::vfx::detail::destroy(Fx fx) {
     if (!slot) return;
     *slot = {.gen = slot->gen + 1};
     imeslib::refreshCapture();
+    sendState(fx, State::Destroyed);
 }
 
 bool imeslib::vfx::detail::isValid(Fx fx) {
@@ -150,14 +157,16 @@ bool imeslib::vfx::detail::isShown(Fx fx) {
 
 void imeslib::vfx::detail::pause(Fx fx) {
     auto slot = findOrWarn(fx, "pause");
-    if (!slot) return;
+    if (!slot || slot->paused) return;
     slot->paused = true;
+    sendState(fx, State::Paused);
 }
 
 void imeslib::vfx::detail::resume(Fx fx) {
     auto slot = findOrWarn(fx, "resume");
-    if (!slot) return;
+    if (!slot || !slot->paused) return;
     slot->paused = false;
+    sendState(fx, State::Resumed);
 }
 
 bool imeslib::vfx::detail::isPaused(Fx fx) {

@@ -91,6 +91,10 @@ namespace imeslib::vfx {
         Destroyed
     };
 
+    struct StateEvent : geode::Event<StateEvent, bool(State), void(uint64_t fx)> {
+        using Event::Event;
+    };
+
     // Handle
     struct Param;
 
@@ -111,6 +115,7 @@ namespace imeslib::vfx {
         void pause() const;
         void resume() const;
         bool isPaused() const;
+        geode::ListenerHandle onState(geode::CopyableFunction<void(State)> callback) const;
         Param param(std::string key) const;
         void set(Params params) const;
     };
@@ -142,6 +147,10 @@ namespace imeslib::vfx {
     GEODE_EVENT_EXPORT(std::vector<std::string>, list, (), ());
 
     namespace detail {
+        inline uint64_t key(Fx fx) {
+            return (static_cast<uint64_t>(fx.id) << 32) | fx.gen;
+        }
+
         GEODE_EVENT_EXPORT(
             geode::Result<Fx>, create, (geode::Mod * caller, std::string shader, Params params),
             (caller, shader, params)
@@ -210,6 +219,10 @@ namespace imeslib::vfx {
 
     inline bool Fx::isPaused() const {
         return detail::isPaused(*this);
+    }
+
+    inline geode::ListenerHandle Fx::onState(geode::CopyableFunction<void(State)> callback) const {
+        return StateEvent(detail::key(*this)).listen(std::move(callback));
     }
 
     inline Param Fx::param(std::string key) const {

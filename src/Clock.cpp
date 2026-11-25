@@ -28,7 +28,7 @@ namespace imeslib {
                 if (!slot.fadeTween) continue;
                 vfx::Value fade = slot.fade;
                 auto done = stepTween(*slot.fadeTween, fade, delta);
-                slot.fade = std::get<float>(fade);
+                slot.fade = std::clamp(std::get<float>(fade), 0.f, 1.f);
                 if (!done) continue;
                 slot.fadeTween.reset();
                 if (slot.fade <= 0.f) refreshCapture();
