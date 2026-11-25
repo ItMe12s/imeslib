@@ -69,7 +69,8 @@ namespace imeslib::vfx {
 - [x] Author writes `vec4 effect(vec4 scene, vec2 uv)`, imeslib owns `main()`
 - [x] Transparent targets (`Node`, `Hud`) un-premultiply before `effect()` and re-premultiply after in `main()`, authors never handle alpha
 - [x] `sceneAt(uv)` samples `u_scene` un-premultiplied, use it over `texture2D(u_scene, uv)`
-- [ ] imeslib applies the fade mix (last step's output with the first step's input), authors never touch `intensity`
+- [x] `main()` mixes input and effect output by the reserved `u_intensity`, authors never touch it
+- [ ] Multi-step fx mix the last step's output with the first step's input
 - [ ] GLSL ES 1.00 rules (`texture2D`, const loop bounds, no bit ops)
 - [x] Built-in uniforms `u_time`, `u_delta`, `u_resolution`, `u_texel`, `u_scene`
 - [ ] `u_prev` is this fx's output from the last frame on the same target, texture only allocated when the shader uses it
@@ -108,7 +109,7 @@ namespace imeslib::vfx {
 - [ ] Node targets clear to transparent, additive and non-premultiplied content gets slightly dim edges like GD's ShaderLayer
 - [ ] Node targets composite premultiplied (`GL_ONE, GL_ONE_MINUS_SRC_ALPHA`)
 - [ ] Node targets render with scissor off, scissor-clipped descendants (GD scroll lists) don't clip inside them
-- [ ] Poll every `WeakRef` each frame, else the node is never freed
+- [x] Poll every `WeakRef` each frame, else the node is never freed
 
 ## Fx
 
@@ -120,13 +121,13 @@ namespace imeslib::vfx {
 - [ ] Fx on one target chain by priority, each reads the previous output
 - [ ] `fx.setPriority(Priority::VeryLate)` with `geode::Priority` values, default `Normal`, lower runs first, equal runs in creation order
 - [ ] `fx.setPriorityAfter("mod.id")` / `fx.setPriorityBefore("mod.id")` orders against all fx of that mod on the same target, no-op when the mod is absent
-- [ ] `fx.show(fade)` / `fx.hide(fade)` fade in and out
-- [ ] `fx.pause()` / `fx.resume()` freeze and unfreeze its clock and tweens
-- [ ] `fx.setPersist(true)` keeps the fx alive when its targets die
+- [x] `fx.show(fade)` / `fx.hide(fade)` fade in and out
+- [x] `fx.pause()` / `fx.resume()` freeze and unfreeze its clock and tweens
+- [x] `fx.setPersist(true)` keeps the fx alive when its targets die, and its `Game` and `Hud` targets on level exit
 - [x] `fx.destroy()`
-- [ ] `fx.isValid()` / `fx.isShown()` / `fx.isPaused()`
-- [ ] `vfx::StateEvent` as `Event<StateEvent, bool(State), void(uint64_t fx)>`, sent from the main thread only
-- [ ] `fx.onState(geode::Function) -> ListenerHandle` is a one-line wrapper over it
+- [x] `fx.isValid()` / `fx.isShown()` / `fx.isPaused()`
+- [x] `vfx::StateEvent` as `Event<StateEvent, bool(State), void(uint64_t fx)>`, sent from the main thread only
+- [x] `fx.onState(geode::CopyableFunction) -> ListenerHandle` is a one-line wrapper over it
 - [ ] `vfx::play(shader or steps, target, params, duration)` one-shot, auto destroy
 
 ## Params
@@ -152,12 +153,12 @@ namespace imeslib::vfx {
 
 ## Lifetime
 
-- [ ] `Game` targets are removed on level exit, node targets with the node
-- [ ] Level exit via a `GJBaseGameLayer` destructor hook and a `WeakRef` poll of the game layer, never `PlayLayer::onExit` (pause calls it)
-- [ ] Fx dies when its last target dies, unless persisted
+- [x] `Game` and `Hud` targets are removed on level exit, node targets with the node
+- [x] Level exit is `GJBaseGameLayer::get()` changing from a compare-only raw pointer, never `PlayLayer::onExit`
+- [x] Fx dies when its last target dies, unless persisted
 - [x] `removeTarget` never kills the fx, an fx with no targets just idles
-- [ ] Clock runs on game time when every target is in the game layer, else real time
-- [ ] Game time is the change of `m_gameState.m_totalTime` around a `GJBaseGameLayer::update` hook, so pause, editor playtest pause and time warp apply
+- [x] Clock runs on game time when every target is in the game layer, else real time
+- [x] Game time sums `dt` in a `GJBaseGameLayer::update` hook, frozen in the editor outside playtest
 - [x] Real time is `CCDirector::getDeltaTime()`, not scheduler dt (time warp scales that)
 
 ## Suppression

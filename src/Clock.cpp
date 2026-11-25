@@ -36,7 +36,8 @@ namespace imeslib {
             auto count = slot.targets.size();
             std::erase_if(slot.targets, [&](vfx::Target const& target) {
                 auto node = std::get_if<vfx::Node>(&target);
-                if (!node) return gameDied && !std::holds_alternative<vfx::Scene>(target);
+                if (!node)
+                    return gameDied && !slot.persist && !std::holds_alternative<vfx::Scene>(target);
                 return !node->node.lock();
             });
             if (slot.targets.size() == count) continue;
