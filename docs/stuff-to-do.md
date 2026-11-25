@@ -128,7 +128,8 @@ namespace imeslib::vfx {
 - [x] `fx.isValid()` / `fx.isShown()` / `fx.isPaused()`
 - [x] `vfx::StateEvent` as `Event<StateEvent, bool(State), void(uint64_t fx)>`, sent from the main thread only
 - [x] `fx.onState(geode::CopyableFunction) -> ListenerHandle` is a one-line wrapper over it
-- [ ] `vfx::play(shader or steps, target, params, duration)` one-shot, auto destroy
+- [x] `vfx::play(shader, target, params, duration) -> Result<Fx>` one-shot, destroyed on the fx clock
+- [ ] `vfx::play` takes steps
 
 ## Params
 

@@ -64,12 +64,15 @@ namespace imeslib {
             auto delta = std::min(CCDirector::get()->getDeltaTime(), maxDelta);
             auto game = std::min(gameDelta, maxDelta);
             gameDelta = 0.f;
+            std::vector<vfx::Fx> expired;
             for (auto& slot : slots) {
                 if (!slot.alive) continue;
                 auto step = slot.paused ? 0.f : inGame(slot) ? game : delta;
                 slot.delta = step;
                 if (slot.paused) continue;
                 slot.time += step;
+                if (slot.lifetime && slot.time >= *slot.lifetime)
+                    expired.push_back({static_cast<uint32_t>(&slot - slots.data() + 1), slot.gen});
                 stepTweens(slot);
                 if (!slot.fadeTween) continue;
                 vfx::Value fade = slot.fade;
@@ -79,6 +82,8 @@ namespace imeslib {
                 slot.fadeTween.reset();
                 if (slot.fade <= 0.f) refreshCapture();
             }
+            for (auto fx : expired)
+                destroyFx(fx);
         }
     };
 } // namespace imeslib

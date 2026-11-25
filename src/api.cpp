@@ -118,6 +118,17 @@ Result<imeslib::vfx::Fx> imeslib::vfx::detail::create(Mod* caller, std::string s
     return Ok(Fx{static_cast<uint32_t>(slot - slots.begin() + 1), slot->gen});
 }
 
+Result<imeslib::vfx::Fx> imeslib::vfx::detail::play(
+    Mod* caller, std::string shader, Target target, Params params, float duration
+) {
+    if (!(duration > 0.f)) return Err("play duration must be positive");
+    GEODE_UNWRAP_INTO(auto fx, create(caller, std::move(shader), std::move(params)));
+    find(fx)->lifetime = duration;
+    addTarget(fx, std::move(target));
+    show(fx, {.time = 0.f});
+    return Ok(fx);
+}
+
 void imeslib::vfx::detail::destroy(Fx fx) {
     imeslib::destroyFx(fx);
 }

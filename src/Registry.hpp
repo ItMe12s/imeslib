@@ -39,6 +39,7 @@ namespace imeslib {
         float fade = 0.f;
         bool paused = false;
         bool persist = false;
+        std::optional<float> lifetime;
         uint32_t gen = 0;
         bool alive = false;
         uint64_t created = 0;
