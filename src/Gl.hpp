@@ -8,6 +8,7 @@ namespace imeslib {
 
     // Constants
     constexpr GLint textureUnits = 8;
+    constexpr GLint clearUnit = textureUnits - 1;
 
     // State guard
     class GlGuard {
@@ -70,6 +71,10 @@ namespace imeslib {
         GLsizei m_height = 0;
         bool m_broken = false;
     };
+
+    // Clear texture
+    void bindClearTexture();
+    void releaseClearTexture(bool deleteNames);
 
     // Quad
     void drawQuad();

@@ -89,9 +89,11 @@ namespace imeslib {
             case GL_FLOAT_VEC4: glUniform4fv(u.location, u.size, lanes(4)); break;
             case GL_BOOL:
             case GL_INT:
-            case GL_SAMPLER_2D:
                 if (ints.size() < count) ints.resize(count);
                 glUniform1iv(u.location, u.size, ints.data());
+                break;
+            case GL_SAMPLER_2D:
+                glUniform1iv(u.location, u.size, std::vector<GLint>(count, clearUnit).data());
                 break;
             default: break;
         }
@@ -137,7 +139,8 @@ namespace imeslib {
                     }
                     else {
                         auto frame = CCSpriteFrameCache::get()->spriteFrameByName(v.name.c_str());
-                        if (!frame) return warnOnce(slot, "frame not found", key);
+                        if (!frame || frame->isUsingFallback())
+                            return warnOnce(slot, "frame not found", key);
                         if (frame->isRotated()) return warnOnce(slot, "rotated frame", key);
                         texture = frame->getTexture();
                         auto r = frame->getRectInPixels();
@@ -165,12 +168,12 @@ namespace imeslib {
     ) {
         auto sampler = slot.textures.find(key);
         if (sampler == slot.textures.end()) {
-            glUniform1i(u.location, 0);
+            glUniform1i(u.location, clearUnit);
             return;
         }
-        if (unit >= textureUnits) {
+        if (unit >= clearUnit) {
             warnOnce(slot, "no texture unit for", key);
-            glUniform1i(u.location, 0);
+            glUniform1i(u.location, clearUnit);
             return;
         }
         ccGLBindTexture2DN(unit, sampler->second.texture->getName());
@@ -185,6 +188,7 @@ namespace imeslib {
     // Bind
     void uploadParams(Slot const& slot, Program const& program) {
         GLint unit = 1;
+        bindClearTexture();
         for (auto const& [name, uniform] : program.uniforms) {
             if (!std::ranges::contains(slot.params, name, &vfx::Params::value_type::first))
                 zero(uniform);

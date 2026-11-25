@@ -79,7 +79,8 @@ namespace imeslib::vfx {
 - [x] Find dependent mods with a scan of loaded mods at startup and `ModStateEvent` after, register every `*.fsh` in their resources as `modid/name` (file name without `.fsh`)
 - [ ] `resources.files` copies flat, shader file names must be unique per mod
 - [ ] Optional `.json` sidecar with param defaults and ranges
-- [ ] `vfx::load(name, file, params) -> Result<>` for runtime sources
+- [x] `vfx::load(name, file) -> Result<>` for runtime sources
+- [ ] `vfx::load` takes default params
 - [x] `vfx::shaders()`
 - [x] Shaders are public, any mod can create fx from `modid/name`
 - [x] Sources load through `CCFileUtils::fullPathForFilename("modid/name.fsh", true)` so texture packs can replace them
@@ -88,16 +89,16 @@ namespace imeslib::vfx {
 
 ## Capture
 
-- [ ] `GJBaseGameLayer::visit` and scene `CCNode::visit` hooks at `Priority::VeryLate`, registered disabled and toggled on only while some fx uses that target kind
-- [ ] Re-entrancy guard per target kind, `Game` nests inside `Scene`
+- [x] `GJBaseGameLayer::visit` and scene `CCNode::visit` hooks at `Priority::VeryLate`, registered disabled and toggled on only while some fx uses that target kind
+- [x] Re-entrancy guard per target kind, `Game` nests inside `Scene`
 - [x] Read caller FBO and viewport at visit time, last fx writes straight back to them
 - [x] Capture FBO covers the whole caller framebuffer (viewport origin and size), GD's viewport and scissor calls stay untouched, no viewport or scissor hooks
 - [ ] Re-set the viewport after nested `CCRenderTexture`s (GD's ShaderLayer), their `end()` resets it to the full default
 - [x] Skip a target's capture when it has no shown fx
 - [ ] `Game` captures `GJBaseGameLayer`, PlayLayer and editor incl. playtest, after GD's shader triggers
-- [ ] `Game` captures clear to opaque black like GD's default framebuffer
-- [ ] HUD is the game layer's children with z above 2 (UILayer, `EditorUI`, progress bar, labels)
-- [ ] `Game{.hud = false}` hides the HUD during the capture and draws it after the fx with `kmGLPushMatrix`, `transform()`, `visit()`
+- [x] `Game` captures clear to opaque black like GD's default framebuffer
+- [x] HUD is the game layer's children with z above 2 (UILayer, `EditorUI`, progress bar, labels)
+- [x] `Game{.hud = false}` hides the HUD during the capture and draws it after the fx with `kmGLPushMatrix`, `transform()`, `visit()`
 - [x] `Hud{}` runs on the HUD only, between `hud = false` and `hud = true` Game fx, an fx with both `Game{}` and `Hud{}` runs once on each
 - [x] HUD-only capture clears to transparent and composites premultiplied, same path as node targets
 - [x] `Scene` captures the running scene incl. popups, Geode notifications and the FPS label stay outside
@@ -174,8 +175,8 @@ namespace imeslib::vfx {
 - [x] Rebuild recompiles shaders used by live fx, targets realloc on the next draw
 - [x] Android forgets every name on `EVENT_COME_TO_FOREGROUND`, then rebuilds
 - [x] Never `glDelete*` a stale name, the new context reuses the integers
-- [ ] Drop held `CCTexture2D` refs on teardown
-- [ ] Re-resolve `Frame` and `File` textures on `GameEvent::TexturesLoaded`
+- [x] Drop held `CCTexture2D` refs on `TexturesUnloaded`, raw texture params clear and mods set them again
+- [x] Re-resolve `Frame` and `File` textures on `GameEvent::TexturesLoaded`
 - [x] Size targets from the viewport, `WindowResizeEvent` is only a hint
 - [x] Fx handles and params survive it, no restart popup
 

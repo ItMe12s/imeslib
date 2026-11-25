@@ -1,3 +1,4 @@
+#include "Gl.hpp"
 #include "Registry.hpp"
 
 #include <Geode/Geode.hpp>
@@ -37,6 +38,7 @@ namespace imeslib {
     // Context loss
     static void dropGl(bool deleteNames) {
         releaseCapture(deleteNames);
+        releaseClearTexture(deleteNames);
         for (auto& [name, shader] : registry) {
             if (deleteNames && shader.program.name) ccGLDeleteProgram(shader.program.name);
             shader.program = {};
