@@ -17,7 +17,8 @@ namespace imeslib::vfx {
     struct Fx { uint32_t id = 0; uint32_t gen = 0; };
     struct Frame { std::string name; };
     struct File { asp::fs::Path path; };
-    using Texture = std::variant<Ref<CCTexture2D>, Frame, File>;
+    struct GameView { bool hud = false; };
+    using Texture = std::variant<Ref<CCTexture2D>, Frame, File, GameView>;
     using Value = std::variant<bool, int, float, CCPoint, std::array<float, 3>, std::array<float, 4>,
                                ccColor4F, std::vector<float>, Texture>;
     using Params = std::vector<std::pair<std::string, Value>>;
@@ -177,6 +178,7 @@ namespace imeslib::vfx {
 - [x] Uniforms an fx has no param for reset to zero each draw
 - [x] Shared programs don't leak values between fx
 - [x] `File` textures load through `CCTextureCache`, `Frame` through `CCSpriteFrameCache`
+- [x] `GameView` textures read the game layer after its Game fx, `hud` picks with or without HUD
 - [x] Texture params set `<key>_rect` when declared, y-up uv rect of the image or atlas frame
 - [x] Texture params bind on units 1 to 5, 2 to 5 when the shader uses `u_prev`, rotated frames log once
 - [x] Unit 0 is the scene, 1 `u_prev` when used, 6 the fx input, 7 a clear texture

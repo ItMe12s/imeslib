@@ -26,7 +26,11 @@ namespace imeslib::vfx {
         asp::fs::Path path;
     };
 
-    using Texture = std::variant<geode::Ref<cocos2d::CCTexture2D>, Frame, File>;
+    struct GameView {
+        bool hud = false;
+    };
+
+    using Texture = std::variant<geode::Ref<cocos2d::CCTexture2D>, Frame, File, GameView>;
     using Value = std::variant<
         bool, int, float, cocos2d::CCPoint, std::array<float, 3>, std::array<float, 4>,
         cocos2d::ccColor4F, std::vector<float>, Texture>;

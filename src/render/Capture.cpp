@@ -40,6 +40,9 @@ namespace imeslib {
         RenderTarget target;
         std::array<RenderTarget, 2> pings;
         std::unordered_map<size_t, Prev> prevs;
+        RenderTarget output;
+        GLuint view = 0;
+        unsigned viewFrame = 0;
         bool capturing = false;
     };
 
@@ -75,6 +78,9 @@ namespace imeslib {
     static std::unordered_map<CCNode*, Capture> nodeCaptures;
     static std::array<GLint, 2> scissorOffset = {};
     static std::optional<std::array<GLsizei, 2>> captureSize;
+    static Program copyProgram;
+    static bool copyFailed = false;
+    static Capture const* drawing = nullptr;
 
     // Chain
     struct Pass {
@@ -155,6 +161,17 @@ namespace imeslib {
         });
     }
 
+    static bool anyView(bool hud) {
+        return std::ranges::any_of(slots, [&](Slot const& slot) {
+            return slot.alive && (slot.shown || slot.fade > 0.f) &&
+                std::ranges::any_of(slot.params, [&](auto const& param) {
+                       auto texture = std::get_if<vfx::Texture>(&param.second);
+                       auto view = texture ? std::get_if<vfx::GameView>(texture) : nullptr;
+                       return view && view->hud == hud;
+                   });
+        });
+    }
+
     // Composite
     static void setDrawState() {
         glDisable(GL_SCISSOR_TEST);
@@ -197,6 +214,26 @@ namespace imeslib {
         drawQuad();
     }
 
+    static bool copyReady() {
+        if (copyProgram.name || copyFailed) return copyProgram.name != 0;
+        auto program = compileProgram("vec4 effect(vec4 scene, vec2 uv) {\n    return scene;\n}\n");
+        if (!program) log::error("copy program failed: {}", program.unwrapErr());
+        copyFailed = !program;
+        copyProgram = std::move(program).unwrapOr(Program{});
+        return copyProgram.name != 0;
+    }
+
+    static void drawCopy(GLuint texture, bool transparent) {
+        auto const& builtins = copyProgram.builtins;
+        ccGLUseProgram(copyProgram.name);
+        glUniform1i(builtins.scene, 0);
+        glUniform1i(builtins.input, 0);
+        glUniform1i(builtins.transparent, transparent);
+        glUniform1f(builtins.intensity, 1.f);
+        ccGLBindTexture2DN(0, texture);
+        drawQuad();
+    }
+
     // Prev
     static void dropPrevs(Capture& state, auto&& stale) {
         std::erase_if(state.prevs, [&](auto& entry) {
@@ -235,9 +272,10 @@ namespace imeslib {
     // Capture
     static void capture(
         Capture& state, std::vector<Pass> const& chain, Backdrop backdrop, std::optional<Rect> area,
-        auto&& visit
+        auto&& visit, bool keep = false
     ) {
-        if (state.capturing || chain.empty()) return visit();
+        keep = keep && copyReady();
+        if (state.capturing || (chain.empty() && !keep)) return visit();
 
         GlGuard guard;
         GLint framebuffer = 0;
@@ -270,7 +308,10 @@ namespace imeslib {
                 );
             }
         }
-        if (!ready) return visit();
+        if (!ready) {
+            state.view = 0;
+            return visit();
+        }
 
         state.target.bind();
         glViewport(vp[0] - rect.x, vp[1] - rect.y, vp[2], vp[3]);
@@ -281,11 +322,40 @@ namespace imeslib {
         state.capturing = true;
         visit();
         state.capturing = false;
+        drawing = &state;
         scissorOffset[0] -= rect.x;
         scissorOffset[1] -= rect.y;
         captureSize = outerSize;
 
         auto now = CCDirector::get()->getTotalFrames();
+        auto transparent = backdrop == Backdrop::Transparent;
+        auto toCaller = [&] {
+            glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+            glViewport(rect.x, rect.y, w, h);
+            if (area) {
+                if (scissored) {
+                    glEnable(GL_SCISSOR_TEST);
+                    glScissor(scissor[0], scissor[1], scissor[2], scissor[3]);
+                }
+                if (stenciled) glEnable(GL_STENCIL_TEST);
+            }
+            if (transparent) {
+                glEnable(GL_BLEND);
+                ccGLBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+            }
+        };
+        auto publish = [&](RenderTarget const& target) {
+            toCaller();
+            drawCopy(target.texture(), transparent);
+            drawing = nullptr;
+            state.view = target.texture();
+            state.viewFrame = now;
+        };
+        if (chain.empty()) {
+            setDrawState();
+            return publish(state.target);
+        }
+
         bool pingReady = true;
         {
             GlGuard inner;
@@ -296,9 +366,10 @@ namespace imeslib {
                 }))
                 pingReady = state.pings[1].resize(w, h);
             preparePrevs(state, chain, w, h, now);
+            if (keep) keep = state.output.resize(w, h);
         }
+        if (!keep) state.view = 0;
         auto count = pingReady ? chain.size() : 1;
-        auto transparent = backdrop == Backdrop::Transparent;
         auto prevOf = [&](Pass const& pass) -> Prev* {
             auto entry = state.prevs.find(pass.index);
             if (entry == state.prevs.end()) return nullptr;
@@ -336,20 +407,14 @@ namespace imeslib {
             dest->bind();
             drawPass(last, source->texture(), input->texture(), prevRead(last), w, h, transparent);
         }
-        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
-        glViewport(rect.x, rect.y, w, h);
-        if (area) {
-            if (scissored) {
-                glEnable(GL_SCISSOR_TEST);
-                glScissor(scissor[0], scissor[1], scissor[2], scissor[3]);
-            }
-            if (stenciled) glEnable(GL_STENCIL_TEST);
+        if (keep) {
+            state.output.bind();
+            drawPass(last, source->texture(), input->texture(), prevRead(last), w, h, transparent);
+            return publish(state.output);
         }
-        if (transparent) {
-            glEnable(GL_BLEND);
-            ccGLBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-        }
+        toCaller();
         drawPass(last, source->texture(), input->texture(), prevRead(last), w, h, transparent);
+        drawing = nullptr;
     }
 
     // Node
@@ -429,13 +494,14 @@ namespace imeslib {
     }
 
     static void releaseState(Capture& state, bool deleteNames) {
-        for (auto target : {&state.target, &state.pings[0], &state.pings[1]})
+        for (auto target : {&state.target, &state.pings[0], &state.pings[1], &state.output})
             deleteNames ? target->release() : target->forget();
         if (deleteNames)
             dropPrevs(state, [](size_t, Prev const&) {
                 return true;
             });
         state.prevs.clear();
+        state.view = 0;
     }
 
     void refreshCapture() {
@@ -469,7 +535,11 @@ namespace imeslib {
             for (auto& state : nodeCaptures | std::views::values)
                 dropPrevs(state, hidden);
             toggle(sceneHook, anyShown(holds<vfx::Scene>) || !nodeCaptures.empty());
-            toggle(gameHook, anyShown(holds<vfx::Game>) || anyShown(holds<vfx::Hud>));
+            toggle(
+                gameHook,
+                anyShown(holds<vfx::Game>) || anyShown(holds<vfx::Hud>) || anyView(false) ||
+                    anyView(true)
+            );
             toggle(scissorHook, !nodeCaptures.empty());
         });
     }
@@ -479,6 +549,16 @@ namespace imeslib {
             releaseState(*state, deleteNames);
         for (auto& state : nodeCaptures | std::views::values)
             releaseState(state, deleteNames);
+        if (deleteNames && copyProgram.name) ccGLDeleteProgram(copyProgram.name);
+        copyProgram = {};
+        copyFailed = false;
+    }
+
+    GLuint gameViewTexture(bool hud) {
+        auto const& state = hud ? gameCapture : worldCapture;
+        auto now = CCDirector::get()->getTotalFrames();
+        if (!state.view || now - state.viewFrame > 1 || &state == drawing) return 0;
+        return state.view;
     }
 
     static void prepare(auto& self, std::string const& name, Hook*& out, int priority) {
@@ -530,13 +610,15 @@ class $modify(CaptureGame, GJBaseGameLayer) {
         if (!isVisible()) return GJBaseGameLayer::visit();
         auto noHud = imeslib::chainOf(imeslib::isGame(false));
         auto hudOnly = imeslib::chainOf(imeslib::holds<imeslib::vfx::Hud>);
+        auto keepWorld = imeslib::anyView(false);
+        auto keepGame = imeslib::anyView(true);
         imeslib::capture(
             imeslib::gameCapture,
             imeslib::chainOf(imeslib::isGame(true)),
             imeslib::Backdrop::Black,
             std::nullopt,
             [&] {
-                if (noHud.empty() && hudOnly.empty()) return GJBaseGameLayer::visit();
+                if (noHud.empty() && hudOnly.empty() && !keepWorld) return GJBaseGameLayer::visit();
                 sortAllChildren();
                 std::vector<Ref<CCNode>> hud;
                 for (auto child : getChildrenExt()) {
@@ -545,9 +627,14 @@ class $modify(CaptureGame, GJBaseGameLayer) {
                 for (auto& child : hud)
                     child->setVisible(false);
                 imeslib::capture(
-                    imeslib::worldCapture, noHud, imeslib::Backdrop::Black, std::nullopt, [this] {
+                    imeslib::worldCapture,
+                    noHud,
+                    imeslib::Backdrop::Black,
+                    std::nullopt,
+                    [this] {
                         GJBaseGameLayer::visit();
-                    }
+                    },
+                    keepWorld
                 );
                 for (auto& child : hud)
                     child->setVisible(true);
@@ -560,7 +647,8 @@ class $modify(CaptureGame, GJBaseGameLayer) {
                         kmGLPopMatrix();
                     }
                 );
-            }
+            },
+            keepGame
         );
     }
 };

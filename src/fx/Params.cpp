@@ -1,6 +1,7 @@
 #include "fx/Params.hpp"
 
 #include "fx/Registry.hpp"
+#include "render/Capture.hpp"
 #include "render/Gl.hpp"
 
 #include <Geode/Geode.hpp>
@@ -131,7 +132,7 @@ namespace imeslib {
                         texture = CCTextureCache::get()->addImage(v.path.string().c_str(), false);
                         if (!texture) return warnOnce(slot, "texture not found", key);
                     }
-                    else {
+                    else if constexpr (std::is_same_v<T, vfx::Frame>) {
                         auto frame = CCSpriteFrameCache::get()->spriteFrameByName(v.name.c_str());
                         if (!frame || frame->isUsingFallback())
                             return warnOnce(slot, "frame not found", key);
@@ -147,6 +148,8 @@ namespace imeslib {
                             -r.size.height / h,
                         };
                     }
+                    else if constexpr (std::is_same_v<T, vfx::GameView>)
+                        slot.textures[key] = {{}, {0.f, 0.f, 1.f, 1.f}, v};
                 },
                 *spec
             );
@@ -155,6 +158,7 @@ namespace imeslib {
                 rect = {0.f, texture->getMaxT(), texture->getMaxS(), -texture->getMaxT()};
             slot.textures[key] = {texture, rect};
         }
+        refreshCapture();
     }
 
     std::optional<std::pair<size_t, std::string_view>> paramTarget(
@@ -173,7 +177,12 @@ namespace imeslib {
         Uniform const& u, GLint& unit
     ) {
         auto sampler = slot.textures.find(key);
-        if (sampler == slot.textures.end()) {
+        GLuint texture = 0;
+        if (sampler != slot.textures.end()) {
+            auto const& view = sampler->second.view;
+            texture = view ? gameViewTexture(view->hud) : sampler->second.texture->getName();
+        }
+        if (!texture) {
             glUniform1i(u.location, clearUnit);
             return;
         }
@@ -182,7 +191,7 @@ namespace imeslib {
             glUniform1i(u.location, clearUnit);
             return;
         }
-        ccGLBindTexture2DN(unit, sampler->second.texture->getName());
+        ccGLBindTexture2DN(unit, texture);
         glUniform1i(u.location, unit);
         unit++;
         auto rect = program.uniforms.find(std::string(name) + "_rect");
