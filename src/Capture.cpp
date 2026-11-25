@@ -26,9 +26,17 @@ using namespace geode::prelude;
 namespace imeslib {
 
     // State
+    struct Prev {
+        std::array<RenderTarget, 2> targets;
+        std::array<GLsizei, 2> size = {};
+        uint32_t gen = 0;
+        unsigned frame = 0;
+    };
+
     struct Capture {
         RenderTarget target;
         std::array<RenderTarget, 2> pings;
+        std::unordered_map<size_t, Prev> prevs;
         bool capturing = false;
     };
 
@@ -68,8 +76,18 @@ namespace imeslib {
     // Chain
     struct Pass {
         Program const* program;
-        Slot const* slot;
+        size_t index;
+        uint32_t gen;
         size_t step;
+        bool last;
+
+        Slot const& slot() const {
+            return slots[index];
+        }
+
+        bool live() const {
+            return slot().alive && slot().gen == gen;
+        }
     };
 
     template <class T>
@@ -115,7 +133,13 @@ namespace imeslib {
                     passes.resize(start);
                     break;
                 }
-                passes.push_back({&shader->second.program, slot, step});
+                passes.push_back({
+                    &shader->second.program,
+                    static_cast<size_t>(slot - slots.data()),
+                    slot->gen,
+                    step,
+                    step + 1 == slot->steps.size(),
+                });
             }
         }
         return passes;
@@ -140,27 +164,69 @@ namespace imeslib {
     }
 
     static void drawPass(
-        Pass const& pass, GLuint source, GLuint input, GLsizei w, GLsizei h, bool transparent
+        Pass const& pass, GLuint source, GLuint input, GLuint prev, GLsizei w, GLsizei h,
+        bool transparent
     ) {
+        static Slot const dead;
+        auto live = pass.live();
+        auto const& slot = live ? pass.slot() : dead;
         auto program = pass.program->name;
         auto const& builtins = pass.program->builtins;
-        auto last = pass.step + 1 == pass.slot->steps.size();
         ccGLUseProgram(program);
-        uploadParams(*pass.slot, *pass.program, pass.step);
+        uploadParams(slot, *pass.program, pass.step);
         glUniform1i(builtins.scene, 0);
         if (input == source) glUniform1i(builtins.input, 0);
         else {
             ccGLBindTexture2DN(inputUnit, input);
             glUniform1i(builtins.input, inputUnit);
         }
+        if (builtins.prev != -1) {
+            if (prev) ccGLBindTexture2DN(prevUnit, prev);
+            glUniform1i(builtins.prev, prev ? prevUnit : clearUnit);
+        }
         glUniform2f(builtins.resolution, static_cast<float>(w), static_cast<float>(h));
         glUniform2f(builtins.texel, 1.f / static_cast<float>(w), 1.f / static_cast<float>(h));
-        glUniform1f(builtins.time, pass.slot->time);
-        glUniform1f(builtins.delta, pass.slot->delta);
+        glUniform1f(builtins.time, slot.time);
+        glUniform1f(builtins.delta, slot.delta);
         glUniform1i(builtins.transparent, transparent);
-        glUniform1f(builtins.intensity, last ? pass.slot->fade : 1.f);
+        glUniform1f(builtins.intensity, !live ? 0.f : pass.last ? slot.fade : 1.f);
         ccGLBindTexture2DN(0, source);
         drawQuad();
+    }
+
+    // Prev
+    static void dropPrevs(Capture& state, auto&& stale) {
+        std::erase_if(state.prevs, [&](auto& entry) {
+            if (!stale(entry.first, entry.second)) return false;
+            for (auto& target : entry.second.targets)
+                target.release();
+            return true;
+        });
+    }
+
+    static void preparePrevs(
+        Capture& state, std::vector<Pass> const& chain, GLsizei w, GLsizei h, unsigned now
+    ) {
+        std::unordered_set<size_t> used;
+        for (auto const& pass : chain) {
+            if (pass.program->builtins.prev == -1 || !pass.live() || !used.insert(pass.index).second)
+                continue;
+            auto& prev = state.prevs[pass.index];
+            auto stale =
+                prev.gen != pass.gen || now - prev.frame > 1 || prev.size != std::array{w, h};
+            prev.gen = pass.gen;
+            prev.frame = now;
+            prev.size = {w, h};
+            if (!stale) continue;
+            for (auto& target : prev.targets) {
+                if (!target.resize(w, h)) break;
+                target.bind();
+                target.clear({0.f, 0.f, 0.f, 0.f});
+            }
+        }
+        dropPrevs(state, [&](size_t index, Prev const&) {
+            return !used.contains(index);
+        });
     }
 
     // Capture
@@ -216,6 +282,7 @@ namespace imeslib {
         scissorOffset[1] -= rect.y;
         captureSize = outerSize;
 
+        auto now = CCDirector::get()->getTotalFrames();
         bool pingReady = true;
         {
             GlGuard inner;
@@ -225,9 +292,24 @@ namespace imeslib {
                     return pass.step > 0;
                 }))
                 pingReady = state.pings[1].resize(w, h);
+            preparePrevs(state, chain, w, h, now);
         }
         auto count = pingReady ? chain.size() : 1;
         auto transparent = backdrop == Backdrop::Transparent;
+        auto prevOf = [&](Pass const& pass) -> Prev* {
+            auto entry = state.prevs.find(pass.index);
+            if (entry == state.prevs.end()) return nullptr;
+            auto& targets = entry->second.targets;
+            return targets[0].texture() && targets[1].texture() ? &entry->second : nullptr;
+        };
+        auto prevRead = [&](Pass const& pass) {
+            auto prev = prevOf(pass);
+            return prev ? prev->targets[(now + 1) % 2].texture() : 0;
+        };
+        auto prevWrite = [&](Pass const& pass) -> RenderTarget* {
+            auto prev = pass.last ? prevOf(pass) : nullptr;
+            return prev ? &prev->targets[now % 2] : nullptr;
+        };
 
         setDrawState();
         std::array<RenderTarget*, 3> targets = {&state.target, &state.pings[0], &state.pings[1]};
@@ -235,14 +317,22 @@ namespace imeslib {
         auto input = source;
         for (auto const& pass : chain | std::views::take(count - 1)) {
             if (pass.step == 0) input = source;
-            auto dest = *std::ranges::find_if(targets, [&](auto target) {
-                return target != source && target != input;
-            });
+            auto dest = prevWrite(pass);
+            if (!dest) {
+                dest = *std::ranges::find_if(targets, [&](auto target) {
+                    return target != source && target != input;
+                });
+            }
             dest->bind();
-            drawPass(pass, source->texture(), input->texture(), w, h, transparent);
+            drawPass(pass, source->texture(), input->texture(), prevRead(pass), w, h, transparent);
             source = dest;
         }
-        if (chain[count - 1].step == 0) input = source;
+        auto const& last = chain[count - 1];
+        if (last.step == 0) input = source;
+        if (auto dest = prevWrite(last)) {
+            dest->bind();
+            drawPass(last, source->texture(), input->texture(), prevRead(last), w, h, transparent);
+        }
         glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
         glViewport(rect.x, rect.y, w, h);
         if (area) {
@@ -256,7 +346,7 @@ namespace imeslib {
             glEnable(GL_BLEND);
             ccGLBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
         }
-        drawPass(chain[count - 1], source->texture(), input->texture(), w, h, transparent);
+        drawPass(last, source->texture(), input->texture(), prevRead(last), w, h, transparent);
     }
 
     // Node
@@ -311,7 +401,7 @@ namespace imeslib {
         if (chain.empty()) return visit();
         auto padding = 0.f;
         for (auto const& pass : chain) {
-            for (auto const& target : pass.slot->targets) {
+            for (auto const& target : pass.slot().targets) {
                 if (isNode(target))
                     padding = std::max(padding, std::get<vfx::Node>(target).padding);
             }
@@ -320,7 +410,7 @@ namespace imeslib {
         if (!rect) {
             for (auto const& pass : chain) {
                 if (pass.step == 0)
-                    warnOnce(*pass.slot, "empty node target", std::string(node->getID()));
+                    warnOnce(pass.slot(), "empty node target", std::string(node->getID()));
             }
             return visit();
         }
@@ -338,6 +428,11 @@ namespace imeslib {
     static void releaseState(Capture& state, bool deleteNames) {
         for (auto target : {&state.target, &state.pings[0], &state.pings[1]})
             deleteNames ? target->release() : target->forget();
+        if (deleteNames)
+            dropPrevs(state, [](size_t, Prev const&) {
+                return true;
+            });
+        state.prevs.clear();
     }
 
     void refreshCapture() {
@@ -361,6 +456,15 @@ namespace imeslib {
             });
             for (auto node : live)
                 nodeCaptures.try_emplace(node);
+            auto hidden = [](size_t index, Prev const& prev) {
+                if (index >= slots.size()) return true;
+                auto const& slot = slots[index];
+                return !slot.alive || slot.gen != prev.gen || !(slot.shown || slot.fade > 0.f);
+            };
+            for (auto state : {&sceneCapture, &worldCapture, &hudCapture, &gameCapture})
+                dropPrevs(*state, hidden);
+            for (auto& state : nodeCaptures | std::views::values)
+                dropPrevs(state, hidden);
             toggle(sceneHook, anyShown(holds<vfx::Scene>) || !nodeCaptures.empty());
             toggle(gameHook, anyShown(holds<vfx::Game>) || anyShown(holds<vfx::Hud>));
             toggle(scissorHook, !nodeCaptures.empty());

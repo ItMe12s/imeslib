@@ -8,7 +8,7 @@ SHADERS = {".fsh", ".vsh", ".glsl", ".frag", ".vert"}
 SKIP = {".git", "graphify-out", "_deps", "node_modules"}
 PRELUDE = (
     "#version 100",
-    "#version 120",
+    "#version 110",
     "GL_FRAGMENT_PRECISION_HIGH",
     "#define highp",
 )

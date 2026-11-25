@@ -104,7 +104,7 @@ Result<imeslib::vfx::Fx> imeslib::vfx::detail::create(
         if (entry == registry.end()) return Err("unknown shader {}", name);
         auto& [filename, program] = entry->second;
         if (!program.name) {
-            GEODE_UNWRAP_INTO(program, compileFile(filename));
+            GEODE_UNWRAP_INTO(program, compileFile(filename, name));
         }
     }
 
@@ -285,9 +285,10 @@ void imeslib::vfx::detail::set(Fx fx, Params params) {
 
 Result<> imeslib::vfx::detail::load(Mod* caller, std::string name, File shader) {
     auto path = shader.path.string();
-    GEODE_UNWRAP_INTO(auto program, compileFile(path));
+    auto key = fmt::format("{}/{}", caller->getID(), name);
+    GEODE_UNWRAP_INTO(auto program, compileFile(path, key));
 
-    auto& entry = registry[fmt::format("{}/{}", caller->getID(), name)];
+    auto& entry = registry[key];
     if (entry.program.name) ccGLDeleteProgram(entry.program.name);
     entry = {path, std::move(program)};
     return Ok();

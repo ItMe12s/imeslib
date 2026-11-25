@@ -68,7 +68,7 @@ namespace imeslib {
     void destroyFx(vfx::Fx fx);
 
     // Shaders
-    geode::Result<Program> compileFile(std::string const& filename);
+    geode::Result<Program> compileFile(std::string const& filename, std::string_view shader);
 
     // Capture
     void refreshCapture();

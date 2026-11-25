@@ -10,6 +10,7 @@ namespace imeslib {
     constexpr GLint textureUnits = 8;
     constexpr GLint clearUnit = textureUnits - 1;
     constexpr GLint inputUnit = clearUnit - 1;
+    constexpr GLint prevUnit = 1;
 
     // State guard
     class GlGuard {

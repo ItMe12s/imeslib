@@ -53,7 +53,7 @@ namespace imeslib::vfx {
 ## GL base
 
 - [x] Compile with raw GL
-- [x] Prelude `#version 100` on mobile, `#version 120` on desktop
+- [x] Prelude `#version 100` on mobile, `#version 110` on desktop
 - [x] `highp` when `GL_FRAGMENT_PRECISION_HIGH`, else `mediump`
 - [x] `GL_OES_standard_derivatives` enabled on mobile when present, no other extensions
 - [x] Full GL state guard ported from Better Visuals

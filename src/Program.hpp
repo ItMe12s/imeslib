@@ -17,6 +17,7 @@ namespace imeslib {
     struct Builtins {
         GLint scene = -1;
         GLint input = -1;
+        GLint prev = -1;
         GLint time = -1;
         GLint delta = -1;
         GLint resolution = -1;

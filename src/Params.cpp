@@ -204,7 +204,7 @@ namespace imeslib {
 
     // Bind
     void uploadParams(Slot const& slot, Program const& program, size_t step) {
-        GLint unit = 1;
+        GLint unit = program.builtins.prev == -1 ? prevUnit : prevUnit + 1;
         bindClearTexture();
         std::vector<std::tuple<std::string_view, std::string const*, vfx::Value const*>> own;
         for (auto const& [key, value] : slot.params) {
