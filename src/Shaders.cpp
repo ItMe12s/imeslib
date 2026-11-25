@@ -104,3 +104,21 @@ class $modify(ContextManager, GameManager) {
         if (m_switchModes) imeslib::rebuildGl();
     }
 };
+
+// Texture reload
+$on_game(TexturesUnloaded) {
+    for (auto& slot : imeslib::slots) {
+        slot.textures.clear();
+        for (auto& param : slot.params) {
+            auto texture = std::get_if<imeslib::vfx::Texture>(&param.second);
+            if (auto raw = texture ? std::get_if<Ref<CCTexture2D>>(texture) : nullptr)
+                *raw = Ref<CCTexture2D>();
+        }
+    }
+}
+
+$on_game(TexturesLoaded) {
+    for (auto& slot : imeslib::slots) {
+        if (slot.alive) imeslib::resolveTextures(slot);
+    }
+}
