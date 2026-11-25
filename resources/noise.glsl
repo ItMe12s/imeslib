@@ -73,7 +73,7 @@ vec3 fade(vec3 t) {
 }
 
 vec4 grad4(float j, vec4 ip) {
-    vec4 const ones = vec4(1.0, 1.0, 1.0, -1.0);
+    const vec4 ones = vec4(1.0, 1.0, 1.0, -1.0);
     vec4 p, s;
 
     p.xyz = floor(fract(vec3(j) * ip.xyz) * 7.0) * ip.z - 1.0;
@@ -86,7 +86,7 @@ vec4 grad4(float j, vec4 ip) {
 
 // Simplex
 float snoise(vec2 v) {
-    vec4 const C = vec4(0.211324865405187, 0.366025403784439, -0.577350269189626, 0.024390243902439);
+    const vec4 C = vec4(0.211324865405187, 0.366025403784439, -0.577350269189626, 0.024390243902439);
     vec2 i = floor(v + dot(v, C.yy));
     vec2 x0 = v - i + dot(i, C.xx);
 
@@ -116,8 +116,8 @@ float snoise(vec2 v) {
 }
 
 float snoise(vec3 v) {
-    vec2 const C = vec2(1.0 / 6.0, 1.0 / 3.0);
-    vec4 const D = vec4(0.0, 0.5, 1.0, 2.0);
+    const vec2 C = vec2(1.0 / 6.0, 1.0 / 3.0);
+    const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
 
     vec3 i = floor(v + dot(v, C.yyy));
     vec3 x0 = v - i + dot(i, C.xxx);
@@ -176,8 +176,8 @@ float snoise(vec3 v) {
 }
 
 float snoise(vec4 v) {
-    float const F4 = 0.309016994374947451;
-    vec4 const C = vec4(0.138196601125011, 0.276393202250021, 0.414589803375032, -0.447213595499958);
+    const float F4 = 0.309016994374947451;
+    const vec4 C = vec4(0.138196601125011, 0.276393202250021, 0.414589803375032, -0.447213595499958);
 
     vec4 i = floor(v + dot(v, vec4(F4)));
     vec4 x0 = v - i + dot(i, C.xxxx);
@@ -334,9 +334,9 @@ float cnoise(vec3 P) {
 
 // Cellular
 vec2 cellular(vec2 P) {
-    float const K = 0.142857142857;
-    float const Ko = 0.428571428571;
-    float const jitter = 1.0;
+    const float K = 0.142857142857;
+    const float Ko = 0.428571428571;
+    const float jitter = 1.0;
     vec2 Pi = mod289(floor(P));
     vec2 Pf = fract(P);
     vec3 oi = vec3(-1.0, 0.0, 1.0);

@@ -39,6 +39,7 @@ BANNED_SHADER = {
     "unsigned type": r"\b(?:uint|uvec[234])\b",
     "precision statement, the prelude sets precision": r"^\s*precision\b",
     "switch": r"\bswitch\b",
+    "const after the type, GLSL needs const first": r"\b(?:float|int|bool|[biu]?vec[234]|mat[234])\s+const\b",
     "bit or modulo operator, use mod()": r"<<|>>|(?<!\^)\^(?!\^)|~|(?<!&)&(?!&)|(?<!\|)\|(?!\|)|%",
 }
 

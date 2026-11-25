@@ -1,20 +1,20 @@
 // Styles
-int const EASE_LINEAR = 0;
-int const EASE_SINE = 1;
-int const EASE_BACK = 2;
-int const EASE_QUAD = 3;
-int const EASE_QUART = 4;
-int const EASE_QUINT = 5;
-int const EASE_BOUNCE = 6;
-int const EASE_ELASTIC = 7;
-int const EASE_EXPONENTIAL = 8;
-int const EASE_CIRCULAR = 9;
-int const EASE_CUBIC = 10;
+const int EASE_LINEAR = 0;
+const int EASE_SINE = 1;
+const int EASE_BACK = 2;
+const int EASE_QUAD = 3;
+const int EASE_QUART = 4;
+const int EASE_QUINT = 5;
+const int EASE_BOUNCE = 6;
+const int EASE_ELASTIC = 7;
+const int EASE_EXPONENTIAL = 8;
+const int EASE_CIRCULAR = 9;
+const int EASE_CUBIC = 10;
 
 // Directions
-int const EASE_IN = 0;
-int const EASE_OUT = 1;
-int const EASE_IN_OUT = 2;
+const int EASE_IN = 0;
+const int EASE_OUT = 1;
+const int EASE_IN_OUT = 2;
 
 // Curves
 float easeBounceOut(float t) {
