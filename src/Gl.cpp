@@ -156,14 +156,14 @@ namespace imeslib {
         glViewport(0, 0, m_width, m_height);
     }
 
-    void RenderTarget::clear(cocos2d::ccColor4F color) {
+    void RenderTarget::clear(cocos2d::ccColor4F color, GLint stencil) {
         glDisable(GL_SCISSOR_TEST);
         glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
         glDepthMask(GL_TRUE);
         glStencilMask(0xFF);
         glClearColor(color.r, color.g, color.b, color.a);
         glClearDepth(1);
-        glClearStencil(0);
+        glClearStencil(stencil);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
     }
 

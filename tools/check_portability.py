@@ -86,6 +86,13 @@ def main():
         help="only file allowed to hold #version and GEODE_IS_* branches",
     )
     parser.add_argument(
+        "--platform",
+        type=Path,
+        action="append",
+        default=[],
+        help="extra file allowed to hold GEODE_IS_* branches, repeatable",
+    )
+    parser.add_argument(
         "--effect",
         action="store_true",
         help=".fsh files are imeslib effects, effect() and no main()",
@@ -97,18 +104,18 @@ def main():
     code = [p for p in files if p.suffix in CODE]
     shaders = [p for p in files if p.suffix in SHADERS]
     prelude = args.prelude.resolve() if args.prelude else None
+    platform = {p.resolve() for p in args.platform}
 
     for path in code:
         text = path.read_text(encoding="utf-8")
         failures += scan(path, text, BANNED_CODE, args.allow)
         if prelude and path.resolve() != prelude:
-            failures += scan(
-                path,
-                text,
-                {
-                    "prelude outside the prelude file": r"#version|\bGEODE_IS_[A-Z0-9_]+\b"
-                },
+            pattern = (
+                r"#version"
+                if path.resolve() in platform
+                else r"#version|\bGEODE_IS_[A-Z0-9_]+\b"
             )
+            failures += scan(path, text, {"prelude outside the prelude file": pattern})
 
     if prelude:
         text = prelude.read_text(encoding="utf-8")

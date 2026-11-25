@@ -6,8 +6,20 @@
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <limits>
+#include <optional>
 #include <ranges>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
 #include <vector>
+
+#ifdef GEODE_IS_MOBILE
+    #include <Geode/modify/CCEGLViewProtocol.hpp>
+#else
+    #include <Geode/modify/CCEGLView.hpp>
+#endif
 
 using namespace geode::prelude;
 
@@ -16,7 +28,15 @@ namespace imeslib {
     // State
     struct Capture {
         RenderTarget target;
+        std::array<RenderTarget, 2> pings;
         bool capturing = false;
+    };
+
+    struct Rect {
+        GLint x;
+        GLint y;
+        GLsizei w;
+        GLsizei h;
     };
 
     enum class Backdrop {
@@ -25,14 +45,25 @@ namespace imeslib {
         Transparent
     };
 
+#ifdef GEODE_IS_MOBILE
+    using ScissorView = CCEGLViewProtocol;
+    constexpr auto scissorName = "cocos2d::CCEGLViewProtocol::setScissorInPoints";
+#else
+    using ScissorView = CCEGLView;
+    constexpr auto scissorName = "cocos2d::CCEGLView::setScissorInPoints";
+#endif
+
     static bool queued = false;
     static Hook* sceneHook = nullptr;
     static Hook* gameHook = nullptr;
+    static Hook* scissorHook = nullptr;
     static Capture sceneCapture;
     static Capture worldCapture;
     static Capture hudCapture;
     static Capture gameCapture;
-    static std::array<RenderTarget, 2> pings;
+    static std::unordered_map<CCNode*, Capture> nodeCaptures;
+    static std::array<GLint, 2> scissorOffset = {};
+    static std::optional<std::array<GLsizei, 2>> captureSize;
 
     // Chain
     struct Pass {
@@ -133,18 +164,28 @@ namespace imeslib {
     }
 
     // Capture
-    static void capture(Capture& state, std::vector<Pass> const& chain, Backdrop backdrop, auto&& visit) {
+    static void capture(
+        Capture& state, std::vector<Pass> const& chain, Backdrop backdrop, std::optional<Rect> area,
+        auto&& visit
+    ) {
         if (state.capturing || chain.empty()) return visit();
 
         GlGuard guard;
         GLint framebuffer = 0;
+        GLint stencilRef = 0;
         std::array<GLint, 4> vp = {};
+        std::array<GLint, 4> scissor = {};
         std::array<GLfloat, 4> clear = {};
         glGetIntegerv(GL_FRAMEBUFFER_BINDING, &framebuffer);
         glGetIntegerv(GL_VIEWPORT, vp.data());
+        glGetIntegerv(GL_SCISSOR_BOX, scissor.data());
         glGetFloatv(GL_COLOR_CLEAR_VALUE, clear.data());
-        auto w = vp[0] + vp[2];
-        auto h = vp[1] + vp[3];
+        auto scissored = glIsEnabled(GL_SCISSOR_TEST);
+        auto stenciled = glIsEnabled(GL_STENCIL_TEST);
+        if (stenciled) glGetIntegerv(GL_STENCIL_REF, &stencilRef);
+        auto rect = area.value_or(Rect{0, 0, vp[0] + vp[2], vp[1] + vp[3]});
+        auto w = rect.w;
+        auto h = rect.h;
 
         bool ready = false;
         {
@@ -155,33 +196,41 @@ namespace imeslib {
                 state.target.clear(
                     backdrop == Backdrop::Caller ?
                         ccColor4F{clear[0], clear[1], clear[2], clear[3]} :
-                        ccColor4F{0.f, 0.f, 0.f, backdrop == Backdrop::Black ? 1.f : 0.f}
+                        ccColor4F{0.f, 0.f, 0.f, backdrop == Backdrop::Black ? 1.f : 0.f},
+                    stencilRef
                 );
             }
         }
         if (!ready) return visit();
 
         state.target.bind();
-        glViewport(vp[0], vp[1], vp[2], vp[3]);
+        glViewport(vp[0] - rect.x, vp[1] - rect.y, vp[2], vp[3]);
+        if (area) glDisable(GL_SCISSOR_TEST);
+        auto outerSize = std::exchange(captureSize, std::array{w, h});
+        scissorOffset[0] += rect.x;
+        scissorOffset[1] += rect.y;
         state.capturing = true;
         visit();
         state.capturing = false;
+        scissorOffset[0] -= rect.x;
+        scissorOffset[1] -= rect.y;
+        captureSize = outerSize;
 
         bool pingReady = true;
         {
             GlGuard inner;
-            if (chain.size() > 1) pingReady = pings[0].resize(w, h);
+            if (chain.size() > 1) pingReady = state.pings[0].resize(w, h);
             auto passes = chain | std::views::take(chain.size() - 1);
             if (pingReady && std::ranges::any_of(passes, [](Pass const& pass) {
                     return pass.step > 0;
                 }))
-                pingReady = pings[1].resize(w, h);
+                pingReady = state.pings[1].resize(w, h);
         }
         auto count = pingReady ? chain.size() : 1;
         auto transparent = backdrop == Backdrop::Transparent;
 
         setDrawState();
-        std::array<RenderTarget*, 3> targets = {&state.target, &pings[0], &pings[1]};
+        std::array<RenderTarget*, 3> targets = {&state.target, &state.pings[0], &state.pings[1]};
         auto source = targets[0];
         auto input = source;
         for (auto const& pass : chain | std::views::take(count - 1)) {
@@ -195,12 +244,88 @@ namespace imeslib {
         }
         if (chain[count - 1].step == 0) input = source;
         glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
-        glViewport(0, 0, w, h);
+        glViewport(rect.x, rect.y, w, h);
+        if (area) {
+            if (scissored) {
+                glEnable(GL_SCISSOR_TEST);
+                glScissor(scissor[0], scissor[1], scissor[2], scissor[3]);
+            }
+            if (stenciled) glEnable(GL_STENCIL_TEST);
+        }
         if (transparent) {
             glEnable(GL_BLEND);
             ccGLBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
         }
         drawPass(chain[count - 1], source->texture(), input->texture(), w, h, transparent);
+    }
+
+    // Node
+    static std::optional<Rect> nodeRect(CCNode* node, float padding) {
+        std::array<GLint, 4> vp = {};
+        glGetIntegerv(GL_VIEWPORT, vp.data());
+        kmMat4 projection;
+        kmMat4 modelview;
+        kmMat4 mvp;
+        kmGLGetMatrix(KM_GL_PROJECTION, &projection);
+        kmGLPushMatrix();
+        node->transform();
+        kmGLGetMatrix(KM_GL_MODELVIEW, &modelview);
+        kmGLPopMatrix();
+        kmMat4Multiply(&mvp, &projection, &modelview);
+
+        auto size = node->getContentSize();
+        auto pad = padding * static_cast<float>(vp[2]) / CCDirector::get()->getWinSize().width;
+        constexpr auto inf = std::numeric_limits<float>::infinity();
+        std::array<float, 4> box = {inf, inf, -inf, -inf};
+        for (auto point :
+             {CCPoint(0.f, 0.f), CCPoint(size.width, 0.f), CCPoint(0.f, size.height), CCPoint(size)}) {
+            kmVec3 local = {point.x, point.y, 0.f};
+            kmVec3 clip;
+            kmVec3TransformCoord(&clip, &local, &mvp);
+            auto px = static_cast<float>(vp[0]) + (clip.x + 1.f) * 0.5f * static_cast<float>(vp[2]);
+            auto py = static_cast<float>(vp[1]) + (clip.y + 1.f) * 0.5f * static_cast<float>(vp[3]);
+            box = {
+                std::min(box[0], px), std::min(box[1], py), std::max(box[2], px), std::max(box[3], py)
+            };
+        }
+        auto x0 = static_cast<GLint>(std::floor(box[0] - pad));
+        auto y0 = static_cast<GLint>(std::floor(box[1] - pad));
+        auto x1 = static_cast<GLint>(std::ceil(box[2] + pad));
+        auto y1 = static_cast<GLint>(std::ceil(box[3] + pad));
+        if (x1 <= x0 || y1 <= y0) return std::nullopt;
+
+        auto limit = captureSize.value_or(std::array{vp[0] + vp[2], vp[1] + vp[3]});
+        x0 = std::max({x0, vp[0], 0});
+        y0 = std::max({y0, vp[1], 0});
+        x1 = std::min(x1, limit[0]);
+        y1 = std::min(y1, limit[1]);
+        return Rect{x0, y0, x1 - x0, y1 - y0};
+    }
+
+    static void visitNode(CCNode* node, Capture& state, auto&& visit) {
+        auto isNode = [node](vfx::Target const& target) {
+            auto entry = std::get_if<vfx::Node>(&target);
+            return entry && entry->node.lock().data() == node;
+        };
+        auto chain = chainOf(isNode);
+        if (chain.empty()) return visit();
+        auto padding = 0.f;
+        for (auto const& pass : chain) {
+            for (auto const& target : pass.slot->targets) {
+                if (isNode(target))
+                    padding = std::max(padding, std::get<vfx::Node>(target).padding);
+            }
+        }
+        auto rect = nodeRect(node, padding);
+        if (!rect) {
+            for (auto const& pass : chain) {
+                if (pass.step == 0)
+                    warnOnce(*pass.slot, "empty node target", std::string(node->getID()));
+            }
+            return visit();
+        }
+        if (rect->w <= 0 || rect->h <= 0) return visit();
+        capture(state, chain, Backdrop::Transparent, rect, visit);
     }
 
     // Refresh
@@ -210,25 +335,46 @@ namespace imeslib {
         if (res.isErr()) log::error("capture hook toggle failed: {}", res.unwrapErr());
     }
 
+    static void releaseState(Capture& state, bool deleteNames) {
+        for (auto target : {&state.target, &state.pings[0], &state.pings[1]})
+            deleteNames ? target->release() : target->forget();
+    }
+
     void refreshCapture() {
         if (queued) return;
         queued = true;
         queueInMainThread([] {
             queued = false;
-            toggle(sceneHook, anyShown(holds<vfx::Scene>));
+            std::unordered_set<CCNode*> live;
+            for (auto const& slot : slots) {
+                if (!slot.alive || !(slot.shown || slot.fade > 0.f)) continue;
+                for (auto const& target : slot.targets) {
+                    auto node = std::get_if<vfx::Node>(&target);
+                    if (!node) continue;
+                    if (auto locked = node->node.lock()) live.insert(locked.data());
+                }
+            }
+            std::erase_if(nodeCaptures, [&](auto& entry) {
+                if (live.contains(entry.first)) return false;
+                releaseState(entry.second, true);
+                return true;
+            });
+            for (auto node : live)
+                nodeCaptures.try_emplace(node);
+            toggle(sceneHook, anyShown(holds<vfx::Scene>) || !nodeCaptures.empty());
             toggle(gameHook, anyShown(holds<vfx::Game>) || anyShown(holds<vfx::Hud>));
+            toggle(scissorHook, !nodeCaptures.empty());
         });
     }
 
     void releaseCapture(bool deleteNames) {
-        for (auto target :
-             {&sceneCapture.target, &worldCapture.target, &hudCapture.target, &gameCapture.target})
-            deleteNames ? target->release() : target->forget();
-        for (auto& ping : pings)
-            deleteNames ? ping.release() : ping.forget();
+        for (auto state : {&sceneCapture, &worldCapture, &hudCapture, &gameCapture})
+            releaseState(*state, deleteNames);
+        for (auto& state : nodeCaptures | std::views::values)
+            releaseState(state, deleteNames);
     }
 
-    static void prepare(auto& self, std::string const& name, Hook*& out) {
+    static void prepare(auto& self, std::string const& name, Hook*& out, int priority) {
         auto hook = self.getHook(name);
         if (!hook) {
             log::error("capture hook not found: {}", hook.unwrapErr());
@@ -236,7 +382,7 @@ namespace imeslib {
         }
         out = hook.unwrap();
         out->setAutoEnable(false);
-        if (auto res = self.setHookPriorityPost(name, Priority::VeryLate); !res)
+        if (auto res = self.setHookPriority(name, priority); !res)
             log::error("capture hook priority failed: {}", res.unwrapErr());
     }
 } // namespace imeslib
@@ -244,17 +390,23 @@ namespace imeslib {
 // Hooks
 class $modify(CaptureNode, CCNode) {
     static void onModify(auto& self) {
-        imeslib::prepare(self, "cocos2d::CCNode::visit", imeslib::sceneHook);
+        imeslib::prepare(self, "cocos2d::CCNode::visit", imeslib::sceneHook, Priority::VeryLatePost);
     }
 
     void visit() {
         if (!isVisible()) return CCNode::visit();
+        if (auto node = imeslib::nodeCaptures.find(this); node != imeslib::nodeCaptures.end()) {
+            return imeslib::visitNode(this, node->second, [this] {
+                CCNode::visit();
+            });
+        }
         auto running = static_cast<CCNode*>(this) == CCDirector::get()->getRunningScene();
         imeslib::capture(
             imeslib::sceneCapture,
             running ? imeslib::chainOf(imeslib::holds<imeslib::vfx::Scene>) :
                       std::vector<imeslib::Pass>{},
             imeslib::Backdrop::Caller,
+            std::nullopt,
             [this] {
                 CCNode::visit();
             }
@@ -264,7 +416,7 @@ class $modify(CaptureNode, CCNode) {
 
 class $modify(CaptureGame, GJBaseGameLayer) {
     static void onModify(auto& self) {
-        imeslib::prepare(self, "GJBaseGameLayer::visit", imeslib::gameHook);
+        imeslib::prepare(self, "GJBaseGameLayer::visit", imeslib::gameHook, Priority::VeryLatePost);
     }
 
     void visit() {
@@ -275,6 +427,7 @@ class $modify(CaptureGame, GJBaseGameLayer) {
             imeslib::gameCapture,
             imeslib::chainOf(imeslib::isGame(true)),
             imeslib::Backdrop::Black,
+            std::nullopt,
             [&] {
                 if (noHud.empty() && hudOnly.empty()) return GJBaseGameLayer::visit();
                 sortAllChildren();
@@ -284,19 +437,38 @@ class $modify(CaptureGame, GJBaseGameLayer) {
                 }
                 for (auto& child : hud)
                     child->setVisible(false);
-                imeslib::capture(imeslib::worldCapture, noHud, imeslib::Backdrop::Black, [this] {
-                    GJBaseGameLayer::visit();
-                });
+                imeslib::capture(
+                    imeslib::worldCapture, noHud, imeslib::Backdrop::Black, std::nullopt, [this] {
+                        GJBaseGameLayer::visit();
+                    }
+                );
                 for (auto& child : hud)
                     child->setVisible(true);
-                imeslib::capture(imeslib::hudCapture, hudOnly, imeslib::Backdrop::Transparent, [&] {
-                    kmGLPushMatrix();
-                    transform();
-                    for (auto& child : hud)
-                        child->visit();
-                    kmGLPopMatrix();
-                });
+                imeslib::capture(
+                    imeslib::hudCapture, hudOnly, imeslib::Backdrop::Transparent, std::nullopt, [&] {
+                        kmGLPushMatrix();
+                        transform();
+                        for (auto& child : hud)
+                            child->visit();
+                        kmGLPopMatrix();
+                    }
+                );
             }
         );
+    }
+};
+
+class $modify(ScissorOffset, imeslib::ScissorView) {
+    static void onModify(auto& self) {
+        imeslib::prepare(self, imeslib::scissorName, imeslib::scissorHook, Priority::FirstPre);
+    }
+
+    virtual void setScissorInPoints(float x, float y, float w, float h) {
+        imeslib::ScissorView::setScissorInPoints(x, y, w, h);
+        auto [ox, oy] = imeslib::scissorOffset;
+        if (ox == 0 && oy == 0) return;
+        std::array<GLint, 4> box = {};
+        glGetIntegerv(GL_SCISSOR_BOX, box.data());
+        glScissor(box[0] - ox, box[1] - oy, box[2], box[3]);
     }
 };

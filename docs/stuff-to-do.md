@@ -63,7 +63,7 @@ namespace imeslib::vfx {
 - [x] Color targets are unsized `GL_RGBA` / `GL_UNSIGNED_BYTE` textures
 - [x] Stencil is packed `GL_DEPTH24_STENCIL8` when the FBO accepts it, else `GL_STENCIL_INDEX8`
 - [x] Realloc targets only on size change
-- [x] One capture texture per target, two shared ping textures for multi-pass chains
+- [x] One capture texture per target, two ping textures per target for multi-pass chains
 - [x] Clears run with scissor off and write masks forced on, then restore
 - [x] Failed program or target logs once and the fx is skipped, never retried per frame
 - [x] No blit, `glCopyTex*`, VAOs or sized color formats (GLES2)
@@ -118,17 +118,17 @@ namespace imeslib::vfx {
 - [x] HUD-only capture clears to transparent and composites premultiplied
 - [x] `Scene` captures the running scene with its popups
 - [x] Geode notifications and the FPS label stay outside `Scene`
-- [ ] `Node{node, padding}` bounds are the node's contentSize AABB with `padding` in points
-- [ ] The node subtree renders into a target of that size, fx runs, result draws in place
-- [ ] Node capture through the same `CCNode::visit` hook, enabled while node fx exist
-- [ ] One set lookup per `visit` call
-- [ ] Children of a `CCSpriteBatchNode` can't be targets, batch nodes draw them without `visit`
-- [ ] Classes that override `visit` without calling `CCNode::visit` can't be targets
-- [ ] Node targets clear to transparent
-- [ ] Additive and non-premultiplied content gets slightly dim edges, like GD's ShaderLayer
-- [ ] Node targets composite premultiplied (`GL_ONE, GL_ONE_MINUS_SRC_ALPHA`)
-- [ ] Node composite keeps the caller's scissor and stencil, clipped parents still clip
-- [ ] Toggled `setScissorInPoints` hook offsets descendant scissors by the node rect origin
+- [x] `Node{node, padding}` bounds are the node's contentSize AABB with `padding` in screen points
+- [x] The node subtree renders into a target of that size, fx runs, result draws in place
+- [x] Node capture through the same `CCNode::visit` hook, enabled while node fx exist
+- [x] One set lookup per `visit` call
+- [x] Children of a `CCSpriteBatchNode` can't be targets, batch nodes draw them without `visit`
+- [x] Classes that override `visit` without calling `CCNode::visit` can't be targets
+- [x] Node targets clear to transparent
+- [x] Additive and non-premultiplied content gets slightly dim edges, like GD's ShaderLayer
+- [x] Node targets composite premultiplied (`GL_ONE, GL_ONE_MINUS_SRC_ALPHA`)
+- [x] Node composite keeps the caller's scissor and stencil, clipped parents still clip
+- [x] Toggled `setScissorInPoints` hook offsets descendant scissors by the node rect origin
 - [x] Poll every `WeakRef` each frame, else the node is never freed
 
 ## Fx

@@ -59,7 +59,7 @@ namespace imeslib {
     public:
         bool resize(GLsizei width, GLsizei height);
         void bind();
-        void clear(cocos2d::ccColor4F color);
+        void clear(cocos2d::ccColor4F color, GLint stencil = 0);
         GLuint texture() const;
         void release();
         void forget();
