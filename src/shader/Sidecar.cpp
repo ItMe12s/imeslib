@@ -41,6 +41,8 @@ namespace imeslib {
                 return Ok(vfx::Value(vfx::Texture(vfx::Frame{*name})));
             if (auto path = json["file"].asString())
                 return Ok(vfx::Value(vfx::Texture(vfx::File{*path})));
+            if (auto hud = json["view"].asBool())
+                return Ok(vfx::Value(vfx::Texture(vfx::GameView{*hud})));
             return Err(invalid);
         }
         if (type == "vec2") {

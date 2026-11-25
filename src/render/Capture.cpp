@@ -348,6 +348,7 @@ namespace imeslib {
             toCaller();
             drawCopy(target.texture(), transparent);
             drawing = nullptr;
+            if (!keep) return;
             state.view = target.texture();
             state.viewFrame = now;
         };
@@ -406,6 +407,7 @@ namespace imeslib {
         if (auto dest = prevWrite(last)) {
             dest->bind();
             drawPass(last, source->texture(), input->texture(), prevRead(last), w, h, transparent);
+            if (copyReady()) return publish(*dest);
         }
         if (keep) {
             state.output.bind();

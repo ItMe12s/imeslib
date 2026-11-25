@@ -179,6 +179,9 @@ namespace imeslib::vfx {
 - [x] Shared programs don't leak values between fx
 - [x] `File` textures load through `CCTextureCache`, `Frame` through `CCSpriteFrameCache`
 - [x] `GameView` textures read the game layer after its Game fx, `hud` picks with or without HUD
+- [x] `GameView` `_rect` is the whole screen, Node fx map their own uv onto it
+- [x] Sidecar texture defaults take `{"frame": name}`, `{"file": path}` or `{"view": hud}`
+- [x] A last step using `u_prev` draws once into its prev target, then copies to the caller
 - [x] Texture params set `<key>_rect` when declared, y-up uv rect of the image or atlas frame
 - [x] Texture params bind on units 1 to 5, 2 to 5 when the shader uses `u_prev`, rotated frames log once
 - [x] Unit 0 is the scene, 1 `u_prev` when used, 6 the fx input, 7 a clear texture
