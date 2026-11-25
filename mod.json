@@ -10,7 +10,7 @@
 	"name": "imeslib",
 	"version": "v1.0.0",
 	"developer": "imes",
-	"description": "custom rendering pipeline and shaders",
+	"description": "Custom rendering pipeline and shaders",
 	"tags": [
 		"universal",
 		"offline",
@@ -20,6 +20,11 @@
 		"homepage": "https://imes.in.th/",
 		"community": "https://discord.gg/E8f6D6XqbW",
 		"source": "https://github.com/ItMe12s/imeslib"
+	},
+	"resources": {
+		"files": [
+			"resources/*.glsl"
+		]
 	},
 	"api": {
 		"include": [

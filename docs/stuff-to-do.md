@@ -82,15 +82,20 @@ namespace imeslib::vfx {
 - [x] `u_prev` is this fx's output from the last frame on the same target
 - [x] `u_prev` texture only allocated when the shader uses it
 - [x] `#include "file.glsl"` with `#line` remap, ported from the vfxtest loader
-- [ ] Stdlib `imeslib/hash`, `noise`, `sdf`, `color`, `easing`, all ES 1.00 safe
-- [ ] Vendor noise from stegu webgl-noise and sdf from Inigo Quilez, no lygia
-- [ ] Check both licenses, keep their headers in the files, credit in `about.md`
+- [x] Stdlib `imes.imeslib/hash.glsl`, `noise`, `sdf`, `color`, `easing`, all ES 1.00 safe
+- [x] Noise vendored from stegu webgl-noise (MIT), no lygia
+- [x] Sdf and cosine palette written from scratch, IQ's articles state no license
+- [x] MIT header kept in `noise.glsl`, credits in `README.md`
 - [x] Find dependent mods by scanning loaded mods at startup, then `ModStateEvent`
-- [x] Register every `*.fsh` in their resources as `modid/name` (file name without `.fsh`)
+- [x] Register every `*.glsl` in their resources as `modid/name` (file name without `.glsl`)
+- [x] Include-only files register too, `create` on one fails with no `effect()`
 - [ ] `resources.files` copies flat, shader file names must be unique per mod
-- [ ] Optional `.json` sidecar with param defaults and ranges
+- [x] Optional `<name>.glsl.json` sidecar with typed defaults, `min` and `max`
+- [x] Bad sidecar -> `Err` from `create` and `load` with file, key and reason
+- [x] Sidecar defaults seed params at `create`, caller params win
+- [x] `vfx::info(shader)` returns sidecar defaults and ranges, ranges never clamp
 - [x] `vfx::load(name, file) -> Result<>` for runtime sources
-- [ ] `vfx::load` takes default params
+- [x] `vfx::load` reads the sidecar next to the file
 - [x] `vfx::shaders()`
 - [x] Shaders are public, any mod can create fx from `modid/name`
 - [x] Sources load through `CCFileUtils::fullPathForFilename`, texture packs can replace them
@@ -225,7 +230,7 @@ namespace imeslib::vfx {
 
 ## Release
 
-- [ ] `about.md` with credits, `logo.png`, `support.md`
+- [ ] `README.md` with credits (no `about.md`), `logo.png`, `support.md`
 - [ ] Changelog in index format, `issues` in mod.json
 - [ ] Modder docs with the shader format, targets and the no-calls-before-`ModsLoaded` rule
 - [ ] Short docs example per feature

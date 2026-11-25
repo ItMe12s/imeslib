@@ -95,7 +95,7 @@ def main():
     parser.add_argument(
         "--effect",
         action="store_true",
-        help=".fsh files are imeslib effects, effect() and no main()",
+        help=".glsl files are imeslib effects or includes, no main()",
     )
     args = parser.parse_args()
 
@@ -128,11 +128,7 @@ def main():
     for path in shaders:
         text = strip_comments(path.read_text(encoding="utf-8"))
         failures += scan(path, text, BANNED_SHADER)
-        if args.effect and path.suffix == ".fsh":
-            if not re.search(r"\bvec4\s+effect\s*\(", text):
-                failures.append(
-                    f"{path.as_posix()}: missing vec4 effect(vec4 scene, vec2 uv)"
-                )
+        if args.effect and path.suffix == ".glsl":
             failures += scan(
                 path, text, {"main() is owned by imeslib": r"\bvoid\s+main\s*\("}
             )

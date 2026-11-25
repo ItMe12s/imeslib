@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../include/vfx.hpp"
+
 #include <Geode/Result.hpp>
 #include <Geode/cocos/platform/CCGL.h>
 #include <map>
@@ -30,6 +32,7 @@ namespace imeslib {
         GLuint name = 0;
         std::map<std::string, Uniform, std::less<>> uniforms;
         Builtins builtins;
+        vfx::ParamInfos defaults;
     };
 
     geode::Result<Program> compileProgram(std::string_view effect);

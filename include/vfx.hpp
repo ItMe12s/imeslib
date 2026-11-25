@@ -8,6 +8,7 @@
 #include <concepts>
 #include <cstdint>
 #include <initializer_list>
+#include <optional>
 #include <string>
 #include <variant>
 #include <vector>
@@ -30,6 +31,15 @@ namespace imeslib::vfx {
         bool, int, float, cocos2d::CCPoint, std::array<float, 3>, std::array<float, 4>,
         cocos2d::ccColor4F, std::vector<float>, Texture>;
     using Params = std::vector<std::pair<std::string, Value>>;
+
+    struct ParamInfo {
+        std::string name;
+        Value value;
+        std::optional<float> min;
+        std::optional<float> max;
+    };
+
+    using ParamInfos = std::vector<ParamInfo>;
 
     // Targets
     struct Game {
@@ -154,6 +164,7 @@ namespace imeslib::vfx {
     // Exports
     GEODE_EVENT_EXPORT(int, apiVersion, (), ());
     GEODE_EVENT_EXPORT(std::vector<std::string>, shaders, (), ());
+    GEODE_EVENT_EXPORT(ParamInfos, info, (std::string shader), (shader));
     GEODE_EVENT_EXPORT(std::vector<std::string>, list, (), ());
 
     namespace detail {

@@ -17,64 +17,51 @@ using namespace geode::prelude;
 namespace imeslib {
 
     // Upload
-    static bool upload(Uniform const& u, vfx::Value const& value) {
+    bool fits(Uniform const& u, vfx::Value const& value) {
         return std::visit(
             [&](auto const& v) {
                 using T = std::decay_t<decltype(v)>;
-                if constexpr (std::is_same_v<T, bool>) {
-                    if (u.type != GL_BOOL || u.size != 1) return false;
+                if constexpr (std::is_same_v<T, std::vector<float>>)
+                    return u.type == GL_FLOAT || u.type == GL_FLOAT_VEC4;
+                GLenum type = GL_SAMPLER_2D;
+                if constexpr (std::is_same_v<T, bool>) type = GL_BOOL;
+                else if constexpr (std::is_same_v<T, int>) type = GL_INT;
+                else if constexpr (std::is_same_v<T, float>) type = GL_FLOAT;
+                else if constexpr (std::is_same_v<T, CCPoint>) type = GL_FLOAT_VEC2;
+                else if constexpr (std::is_same_v<T, std::array<float, 3>>) type = GL_FLOAT_VEC3;
+                else if constexpr (std::is_same_v<T, std::array<float, 4>>) type = GL_FLOAT_VEC4;
+                else if constexpr (std::is_same_v<T, ccColor4F>) type = GL_FLOAT_VEC4;
+                return u.type == type && u.size == 1;
+            },
+            value
+        );
+    }
+
+    static bool upload(Uniform const& u, vfx::Value const& value) {
+        if (!fits(u, value)) return false;
+        std::visit(
+            [&](auto const& v) {
+                using T = std::decay_t<decltype(v)>;
+                if constexpr (std::is_same_v<T, bool> || std::is_same_v<T, int>)
                     glUniform1i(u.location, v);
-                    return true;
-                }
-                else if constexpr (std::is_same_v<T, int>) {
-                    if (u.type != GL_INT || u.size != 1) return false;
-                    glUniform1i(u.location, v);
-                    return true;
-                }
-                else if constexpr (std::is_same_v<T, float>) {
-                    if (u.type != GL_FLOAT || u.size != 1) return false;
-                    glUniform1f(u.location, v);
-                    return true;
-                }
-                else if constexpr (std::is_same_v<T, CCPoint>) {
-                    if (u.type != GL_FLOAT_VEC2 || u.size != 1) return false;
-                    glUniform2f(u.location, v.x, v.y);
-                    return true;
-                }
-                else if constexpr (std::is_same_v<T, std::array<float, 3>>) {
-                    if (u.type != GL_FLOAT_VEC3 || u.size != 1) return false;
+                else if constexpr (std::is_same_v<T, float>) glUniform1f(u.location, v);
+                else if constexpr (std::is_same_v<T, CCPoint>) glUniform2f(u.location, v.x, v.y);
+                else if constexpr (std::is_same_v<T, std::array<float, 3>>)
                     glUniform3fv(u.location, 1, v.data());
-                    return true;
-                }
-                else if constexpr (std::is_same_v<T, std::array<float, 4>>) {
-                    if (u.type != GL_FLOAT_VEC4 || u.size != 1) return false;
+                else if constexpr (std::is_same_v<T, std::array<float, 4>>)
                     glUniform4fv(u.location, 1, v.data());
-                    return true;
-                }
-                else if constexpr (std::is_same_v<T, ccColor4F>) {
-                    if (u.type != GL_FLOAT_VEC4 || u.size != 1) return false;
+                else if constexpr (std::is_same_v<T, ccColor4F>)
                     glUniform4f(u.location, v.r, v.g, v.b, v.a);
-                    return true;
-                }
                 else if constexpr (std::is_same_v<T, std::vector<float>>) {
-                    if (u.type == GL_FLOAT) {
-                        auto count = std::min(u.size, static_cast<GLint>(v.size()));
-                        if (count > 0) glUniform1fv(u.location, count, v.data());
-                        return true;
-                    }
-                    if (u.type == GL_FLOAT_VEC4) {
-                        auto count = std::min(u.size, static_cast<GLint>(v.size() / 4));
-                        if (count > 0) glUniform4fv(u.location, count, v.data());
-                        return true;
-                    }
-                    return false;
-                }
-                else {
-                    return u.type == GL_SAMPLER_2D && u.size == 1;
+                    auto lanes = u.type == GL_FLOAT ? 1 : 4;
+                    auto count = std::min(u.size, static_cast<GLint>(v.size() / lanes));
+                    if (count > 0 && lanes == 1) glUniform1fv(u.location, count, v.data());
+                    else if (count > 0) glUniform4fv(u.location, count, v.data());
                 }
             },
             value
         );
+        return true;
     }
 
     static void zero(Uniform const& u) {

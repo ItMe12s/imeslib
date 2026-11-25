@@ -7,14 +7,105 @@
 #include <Geode/modify/GameManager.hpp>
 #include <Geode/utils/file.hpp>
 #include <algorithm>
+#include <array>
 #include <ranges>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using namespace geode::prelude;
 
 namespace imeslib {
+
+    // Sidecar
+    static Result<vfx::Value> parseDefault(std::string const& type, matjson::Value const& json) {
+        auto invalid = fmt::format("default is not a valid {}", type);
+        if (type == "bool") {
+            if (!json.isBool()) return Err(invalid);
+            return Ok(vfx::Value(json.asBool().unwrapOr(false)));
+        }
+        if (type == "int") {
+            auto valid = json.isExactlyInt() ?
+                std::in_range<int>(json.asInt().unwrapOr(0)) :
+                json.isExactlyUInt() && std::in_range<int>(json.asUInt().unwrapOr(0));
+            if (!valid) return Err(invalid);
+            return Ok(vfx::Value(static_cast<int>(json.asInt().unwrapOr(0))));
+        }
+        if (type == "float") {
+            if (!json.isNumber()) return Err(invalid);
+            return Ok(vfx::Value(json.asFloat().unwrapOr(0.f)));
+        }
+        if (type == "texture") {
+            if (!json.isObject() || json.size() != 1) return Err(invalid);
+            if (auto name = json["frame"].asString())
+                return Ok(vfx::Value(vfx::Texture(vfx::Frame{*name})));
+            if (auto path = json["file"].asString())
+                return Ok(vfx::Value(vfx::Texture(vfx::File{*path})));
+            return Err(invalid);
+        }
+        size_t count = 0;
+        if (type == "vec2") count = 2;
+        else if (type == "vec3") count = 3;
+        else if (type == "vec4" || type == "color") count = 4;
+        else if (type != "floats") return Err("unknown type {}", type);
+        if (!json.isArray() || (count && json.size() != count)) return Err(invalid);
+        std::vector<float> v;
+        for (auto const& item : json) {
+            if (!item.isNumber()) return Err(invalid);
+            v.push_back(item.asFloat().unwrapOr(0.f));
+        }
+        if (type == "vec2") return Ok(vfx::Value(CCPoint{v[0], v[1]}));
+        if (type == "vec3") return Ok(vfx::Value(std::array{v[0], v[1], v[2]}));
+        if (type == "vec4") return Ok(vfx::Value(std::array{v[0], v[1], v[2], v[3]}));
+        if (type == "color") return Ok(vfx::Value(ccColor4F{v[0], v[1], v[2], v[3]}));
+        return Ok(vfx::Value(std::move(v)));
+    }
+
+    static Result<vfx::ParamInfo> readEntry(
+        std::string const& name, matjson::Value const& entry, Program const& program
+    ) {
+        if (!entry.isObject()) return Err("entry is not an object");
+        for (auto const& item : entry) {
+            auto field = item.getKey().value_or("");
+            if (field != "type" && field != "default" && field != "min" && field != "max")
+                return Err("unknown field {}", field);
+        }
+        if (!entry.contains("type")) return Err("missing type");
+        if (!entry.contains("default")) return Err("missing default");
+        if (!entry["type"].isString()) return Err("type is not a string");
+        auto type = entry["type"].asString().unwrapOr("");
+        GEODE_UNWRAP_INTO(auto value, parseDefault(type, entry["default"]));
+        auto uniform = program.uniforms.find(name);
+        if (uniform == program.uniforms.end()) return Err("not an active uniform");
+        if (!fits(uniform->second, value)) return Err("type {} does not match the uniform", type);
+        vfx::ParamInfo info{name, std::move(value)};
+        for (auto [field, bound] : {std::pair{"min", &info.min}, std::pair{"max", &info.max}}) {
+            if (!entry.contains(field)) continue;
+            if (type == "bool" || type == "texture") return Err("{} on a {}", field, type);
+            if (!entry[field].isNumber()) return Err("{} is not a number", field);
+            *bound = entry[field].asFloat().unwrapOr(0.f);
+        }
+        if (info.min && info.max && *info.min > *info.max) return Err("min is greater than max");
+        return Ok(std::move(info));
+    }
+
+    static Result<vfx::ParamInfos> readDefaults(std::string const& path, Program const& program) {
+        GEODE_UNWRAP_INTO(auto json, file::readJson(path).mapErr([&](auto const& e) {
+            return fmt::format("{}: {}", path, e);
+        }));
+        if (!json.isObject()) return Err("{}: root is not an object", path);
+        vfx::ParamInfos infos;
+        for (auto const& item : json) {
+            auto name = item.getKey().value_or("");
+            if (std::ranges::contains(infos, name, &vfx::ParamInfo::name))
+                return Err("{}: {}: duplicate key", path, name);
+            auto info = readEntry(name, item, program);
+            if (!info) return Err("{}: {}: {}", path, name, info.unwrapErr());
+            infos.push_back(std::move(info).unwrap());
+        }
+        return Ok(std::move(infos));
+    }
 
     // Loading
     static Result<> expand(
@@ -60,12 +151,21 @@ namespace imeslib {
         std::string source;
         std::vector<std::string> files;
         GEODE_UNWRAP(expand(source, files, path, text, shader.substr(0, shader.find('/'))));
-        return compileProgram(source).mapErr([&](std::string const& error) {
+        GEODE_UNWRAP_INTO(auto program, compileProgram(source).mapErr([&](std::string const& error) {
             auto message = fmt::format("{}: {}", path, error);
             for (size_t i = 1; i < files.size(); i++)
                 message += fmt::format("\nsource {} is {}", i, files[i]);
             return message;
-        });
+        }));
+        auto sidecar = CCFileUtils::get()->fullPathForFilename((filename + ".json").c_str(), true);
+        if (!CCFileUtils::get()->isFileExist(sidecar)) return Ok(std::move(program));
+        auto defaults = readDefaults(sidecar, program);
+        if (!defaults) {
+            ccGLDeleteProgram(program.name);
+            return Err(defaults.unwrapErr());
+        }
+        program.defaults = std::move(defaults).unwrap();
+        return Ok(std::move(program));
     }
 
     static void addShaders(Mod* mod) {
@@ -73,9 +173,9 @@ namespace imeslib {
         auto files = file::readDirectory(mod->getResourcesDir());
         if (!files) return;
         for (auto const& path : *files) {
-            if (path.extension() != "fsh") continue;
+            if (path.extension() != "glsl") continue;
             auto name = fmt::format("{}/{}", mod->getID(), *path.stem());
-            registry.try_emplace(name, Shader{name + ".fsh"});
+            registry.try_emplace(name, Shader{name + ".glsl"});
         }
     }
 

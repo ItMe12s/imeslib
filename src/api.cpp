@@ -58,6 +58,16 @@ namespace imeslib {
         if (changed) sendState(fx, shown ? vfx::State::Shown : vfx::State::Hidden);
     }
 
+    static Result<Program const*> compiled(std::string const& name) {
+        auto entry = registry.find(name);
+        if (entry == registry.end()) return Err("unknown shader {}", name);
+        auto& [filename, program] = entry->second;
+        if (!program.name) {
+            GEODE_UNWRAP_INTO(program, compileFile(filename, name));
+        }
+        return Ok(&program);
+    }
+
     static bool sameTarget(vfx::Target const& a, vfx::Target const& b) {
         if (a.index() != b.index()) return false;
         auto const* x = std::get_if<vfx::Node>(&a);
@@ -75,6 +85,16 @@ std::vector<std::string> imeslib::vfx::shaders() {
     for (auto const& [name, shader] : registry)
         names.push_back(name);
     return names;
+}
+
+imeslib::vfx::ParamInfos imeslib::vfx::info(std::string shader) {
+    auto program = compiled(shader);
+    if (!program) {
+        if (firstTime(fmt::format("info {}", shader)))
+            log::warn("info {}: {}", shader, program.unwrapErr());
+        return {};
+    }
+    return (*program)->defaults;
 }
 
 std::vector<std::string> imeslib::vfx::list() {
@@ -99,12 +119,12 @@ Result<imeslib::vfx::Fx> imeslib::vfx::detail::create(
     Mod* caller, std::vector<std::string> steps, Params params
 ) {
     if (steps.empty()) return Err("fx needs at least one shader");
-    for (auto const& name : steps) {
-        auto entry = registry.find(name);
-        if (entry == registry.end()) return Err("unknown shader {}", name);
-        auto& [filename, program] = entry->second;
-        if (!program.name) {
-            GEODE_UNWRAP_INTO(program, compileFile(filename, name));
+    Params defaults;
+    for (size_t i = 0; i < steps.size(); i++) {
+        GEODE_UNWRAP_INTO(auto program, compiled(steps[i]));
+        for (auto const& info : program->defaults) {
+            auto key = steps.size() == 1 ? info.name : fmt::format("{}.{}", i, info.name);
+            defaults.emplace_back(std::move(key), info.value);
         }
     }
 
@@ -114,13 +134,14 @@ Result<imeslib::vfx::Fx> imeslib::vfx::detail::create(
     *slot = {
         .steps = std::move(steps),
         .owner = caller,
-        .params = std::move(params),
+        .params = std::move(defaults),
         .gen = slot->gen,
         .alive = true,
         .created = ++counter,
     };
-    imeslib::resolveTextures(*slot);
-    return Ok(Fx{static_cast<uint32_t>(slot - slots.begin() + 1), slot->gen});
+    auto fx = Fx{static_cast<uint32_t>(slot - slots.begin() + 1), slot->gen};
+    set(fx, std::move(params));
+    return Ok(fx);
 }
 
 Result<imeslib::vfx::Fx> imeslib::vfx::detail::play(
