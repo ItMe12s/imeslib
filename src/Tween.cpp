@@ -1,6 +1,7 @@
 #include "Registry.hpp"
 
 #include <Geode/Geode.hpp>
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <numbers>
@@ -118,7 +119,9 @@ namespace imeslib {
             warnOnce(slot, current.index() == to.index() ? "cannot tween" : "type mismatch on", key);
             return;
         }
-        if (info.time <= 0.f) {
+        info.time = std::max(info.time, 0.f);
+        info.delay = std::max(info.delay, 0.f);
+        if (info.time == 0.f && info.delay == 0.f) {
             slot.tweens.erase(index);
             if (!info.reverses) current = std::move(to);
             return;
