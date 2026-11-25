@@ -5,7 +5,9 @@
 
 #include <array>
 #include <map>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace imeslib {
@@ -50,6 +52,8 @@ namespace imeslib {
     void releaseCapture(bool deleteNames);
 
     // Params
+    void warnOnce(Slot const& slot, std::string_view what, std::string const& key);
+    std::optional<vfx::Value> defaultValue(Uniform const& u);
     void resolveTextures(Slot& slot);
     void uploadParams(Slot const& slot, Program const& program);
 } // namespace imeslib

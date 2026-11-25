@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -98,10 +99,28 @@ namespace imeslib {
         }
     }
 
-    static void warnOnce(Slot const& slot, std::string_view what, std::string const& key) {
+    void warnOnce(Slot const& slot, std::string_view what, std::string const& key) {
         static std::set<std::pair<uint64_t, std::string>> warned;
         if (warned.emplace(slot.created, fmt::format("{} {}", what, key)).second)
             log::warn("{} ({}): {} {}", slot.shader, slot.owner->getID(), what, key);
+    }
+
+    std::optional<vfx::Value> defaultValue(Uniform const& u) {
+        auto count = static_cast<size_t>(u.size);
+        switch (u.type) {
+            case GL_BOOL: return vfx::Value(false);
+            case GL_INT: return vfx::Value(0);
+            case GL_FLOAT:
+                if (count == 1) return vfx::Value(0.f);
+                return vfx::Value(std::vector<float>(count));
+            case GL_FLOAT_VEC2: return vfx::Value(CCPoint{});
+            case GL_FLOAT_VEC3: return vfx::Value(std::array<float, 3>{});
+            case GL_FLOAT_VEC4:
+                if (count == 1) return vfx::Value(std::array<float, 4>{});
+                return vfx::Value(std::vector<float>(count * 4));
+            case GL_SAMPLER_2D: return vfx::Value(vfx::Texture{Ref<CCTexture2D>{}});
+            default: return std::nullopt;
+        }
     }
 
     void resolveTextures(Slot& slot) {
@@ -115,7 +134,7 @@ namespace imeslib {
                 [&](auto const& v) {
                     using T = std::decay_t<decltype(v)>;
                     if constexpr (std::is_same_v<T, Ref<CCTexture2D>>) {
-                        if (!v) return warnOnce(slot, "null texture", key);
+                        if (!v) return;
                         texture = v;
                     }
                     else if constexpr (std::is_same_v<T, vfx::File>) {

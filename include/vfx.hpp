@@ -5,6 +5,7 @@
 #include <Geode/loader/Mod.hpp>
 #include <Geode/utils/cocos.hpp>
 #include <array>
+#include <concepts>
 #include <cstdint>
 #include <string>
 #include <variant>
@@ -68,6 +69,8 @@ namespace imeslib::vfx {
     };
 
     // Handle
+    struct Param;
+
     struct Fx {
         uint32_t id = 0;
         uint32_t gen = 0;
@@ -82,6 +85,22 @@ namespace imeslib::vfx {
         void show(Fade fade = {}) const;
         void hide(Fade fade = {}) const;
         bool isShown() const;
+        Param param(std::string key) const;
+        void set(Params params) const;
+    };
+
+    struct Param {
+        Fx fx;
+        uint32_t index = 0;
+
+        Param const& operator=(Value value) const;
+
+        template <std::same_as<double> T>
+        Param const& operator=(T value) const {
+            return *this = Value(static_cast<float>(value));
+        }
+
+        operator Value() const;
     };
 
     // Exports
@@ -101,6 +120,10 @@ namespace imeslib::vfx {
         GEODE_EVENT_EXPORT(void, show, (Fx fx, Fade fade), (fx, fade));
         GEODE_EVENT_EXPORT(void, hide, (Fx fx, Fade fade), (fx, fade));
         GEODE_EVENT_EXPORT(bool, isShown, (Fx fx), (fx));
+        GEODE_EVENT_EXPORT(Param, param, (Fx fx, std::string key), (fx, key));
+        GEODE_EVENT_EXPORT(void, setParam, (Param param, Value value), (param, value));
+        GEODE_EVENT_EXPORT(Value, getParam, (Param param), (param));
+        GEODE_EVENT_EXPORT(void, set, (Fx fx, Params params), (fx, params));
         GEODE_EVENT_EXPORT(
             geode::Result<>, load, (geode::Mod * caller, std::string name, File file),
             (caller, name, file)
@@ -138,6 +161,23 @@ namespace imeslib::vfx {
 
     inline bool Fx::isShown() const {
         return detail::isShown(*this);
+    }
+
+    inline Param Fx::param(std::string key) const {
+        return detail::param(*this, std::move(key));
+    }
+
+    inline void Fx::set(Params params) const {
+        detail::set(*this, std::move(params));
+    }
+
+    inline Param const& Param::operator=(Value value) const {
+        detail::setParam(*this, std::move(value));
+        return *this;
+    }
+
+    inline Param::operator Value() const {
+        return detail::getParam(*this);
     }
 
     inline geode::Result<> load(std::string name, File file, geode::Mod* caller = geode::Mod::get()) {

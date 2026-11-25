@@ -126,10 +126,10 @@ namespace imeslib::vfx {
 
 ## Params
 
-- [ ] `fx.param("key") -> Param`, store it to skip the name lookup
-- [ ] `param = value` / `Value v = param`, with overloads so `param = 0.5` works
+- [x] `fx.param("key") -> Param`, store it to skip the name lookup
+- [x] `param = value` / `Value v = param`, with overloads so `param = 0.5` works
 - [ ] In a multi-step fx, params are `shader.key` (`"pixelate.size"`)
-- [ ] `fx.set(params)` batch
+- [x] `fx.set(params)` batch
 - [x] Active uniforms recorded per program with location, type and size, built-ins skipped
 - [x] Type checked against the uniform from GL introspection, mismatch logs once
 - [x] `std::vector<float>` fills `float[N]` or `vec4[N]` uniforms

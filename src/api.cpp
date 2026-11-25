@@ -208,6 +208,55 @@ bool imeslib::vfx::detail::isShown(Fx fx) {
     return slot && slot->shown;
 }
 
+imeslib::vfx::Param imeslib::vfx::detail::param(Fx fx, std::string key) {
+    auto slot = findOrWarn(fx, "param");
+    if (!slot) return {};
+    auto existing = std::ranges::find(slot->params, key, &vfx::Params::value_type::first);
+    if (existing != slot->params.end())
+        return {fx, static_cast<uint32_t>(existing - slot->params.begin() + 1)};
+    auto entry = registry.find(slot->shader);
+    if (entry == registry.end()) return {};
+    auto const& uniforms = entry->second.program.uniforms;
+    auto uniform = uniforms.find(key);
+    if (uniform == uniforms.end()) {
+        imeslib::warnOnce(*slot, "unknown uniform", key);
+        return {};
+    }
+    auto value = imeslib::defaultValue(uniform->second);
+    if (!value) {
+        imeslib::warnOnce(*slot, "unsupported uniform", key);
+        return {};
+    }
+    slot->params.emplace_back(std::move(key), *std::move(value));
+    return {fx, static_cast<uint32_t>(slot->params.size())};
+}
+
+void imeslib::vfx::detail::setParam(Param param, Value value) {
+    auto slot = findOrWarn(param.fx, "setParam");
+    if (!slot || param.index == 0 || param.index > slot->params.size()) return;
+    auto& current = slot->params[param.index - 1].second;
+    auto texture = std::holds_alternative<Texture>(current) || std::holds_alternative<Texture>(value);
+    current = std::move(value);
+    if (texture) imeslib::resolveTextures(*slot);
+}
+
+imeslib::vfx::Value imeslib::vfx::detail::getParam(Param param) {
+    auto slot = findOrWarn(param.fx, "getParam");
+    if (!slot || param.index == 0 || param.index > slot->params.size()) return {};
+    return slot->params[param.index - 1].second;
+}
+
+void imeslib::vfx::detail::set(Fx fx, Params params) {
+    auto slot = findOrWarn(fx, "set");
+    if (!slot) return;
+    for (auto& [key, value] : params) {
+        auto existing = std::ranges::find(slot->params, key, &vfx::Params::value_type::first);
+        if (existing != slot->params.end()) existing->second = std::move(value);
+        else slot->params.emplace_back(std::move(key), std::move(value));
+    }
+    imeslib::resolveTextures(*slot);
+}
+
 Result<> imeslib::vfx::detail::load(Mod* caller, std::string name, File shader) {
     auto path = shader.path.string();
     GEODE_UNWRAP_INTO(auto program, compileFile(path));
