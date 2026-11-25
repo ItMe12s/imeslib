@@ -41,4 +41,7 @@ namespace imeslib {
     // Capture
     void refreshCapture();
     void releaseCapture(bool deleteNames);
+
+    // Params
+    void uploadParams(Slot const& slot, Program const& program);
 } // namespace imeslib

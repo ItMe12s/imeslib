@@ -35,9 +35,8 @@ namespace imeslib {
 
     // Chain
     struct Pass {
-        GLuint program;
-        float time;
-        float delta;
+        Program const* program;
+        Slot const* slot;
     };
 
     template <class T>
@@ -63,7 +62,7 @@ namespace imeslib {
         for (auto slot : found) {
             auto shader = registry.find(slot->shader);
             if (shader != registry.end() && shader->second.program.name)
-                passes.push_back({shader->second.program.name, slot->time, slot->delta});
+                passes.push_back({&shader->second.program, slot});
         }
         return passes;
     }
@@ -86,8 +85,9 @@ namespace imeslib {
     }
 
     static void drawPass(Pass const& pass, GLuint source, GLsizei w, GLsizei h, bool transparent) {
-        auto program = pass.program;
+        auto program = pass.program->name;
         ccGLUseProgram(program);
+        uploadParams(*pass.slot, *pass.program);
         glUniform1i(glGetUniformLocation(program, "u_scene"), 0);
         glUniform2f(
             glGetUniformLocation(program, "u_resolution"), static_cast<float>(w), static_cast<float>(h)
@@ -97,8 +97,8 @@ namespace imeslib {
             1.f / static_cast<float>(w),
             1.f / static_cast<float>(h)
         );
-        glUniform1f(glGetUniformLocation(program, "u_time"), pass.time);
-        glUniform1f(glGetUniformLocation(program, "u_delta"), pass.delta);
+        glUniform1f(glGetUniformLocation(program, "u_time"), pass.slot->time);
+        glUniform1f(glGetUniformLocation(program, "u_delta"), pass.slot->delta);
         glUniform1i(glGetUniformLocation(program, "u_transparent"), transparent);
         ccGLBindTexture2DN(0, source);
         drawQuad();

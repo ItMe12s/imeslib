@@ -131,8 +131,9 @@ namespace imeslib::vfx {
 - [ ] In a multi-step fx, params are `shader.key` (`"pixelate.size"`)
 - [ ] `fx.set(params)` batch
 - [x] Active uniforms recorded per program with location, type and size, built-ins skipped
-- [ ] Type checked against the uniform from GL introspection, mismatch logs once
-- [ ] `std::vector<float>` fills `float[N]` or `vec4[N]` uniforms
+- [x] Type checked against the uniform from GL introspection, mismatch logs once
+- [x] `std::vector<float>` fills `float[N]` or `vec4[N]` uniforms
+- [x] Uniforms an fx has no param for reset to zero each draw, shared programs don't leak values
 - [ ] `File` textures load through `CCTextureCache`, `Frame` through `CCSpriteFrameCache`
 - [ ] `Frame` params also set `<key>_rect` (atlas uv origin and size) when the shader declares it
 - [ ] `param.tween(to, time, easing)` runs a cocos `CCActionTween` on an imeslib node that overrides `updateTweenAction(float, const char*)`
