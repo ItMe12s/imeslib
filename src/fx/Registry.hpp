@@ -1,14 +1,13 @@
 #pragma once
 
-#include "../include/vfx.hpp"
-#include "Program.hpp"
+#include "shader/Program.hpp"
+#include "vfx.hpp"
 
 #include <array>
 #include <map>
 #include <optional>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 namespace imeslib {
@@ -66,23 +65,4 @@ namespace imeslib {
 
     void warnOnce(Slot const& slot, std::string_view what, std::string const& key);
     void destroyFx(vfx::Fx fx);
-
-    // Shaders
-    geode::Result<Program> compileFile(std::string const& filename, std::string_view shader);
-
-    // Capture
-    void refreshCapture();
-    void releaseCapture(bool deleteNames);
-
-    // Params
-    bool fits(Uniform const& u, vfx::Value const& value);
-    std::optional<vfx::Value> defaultValue(Uniform const& u);
-    void resolveTextures(Slot& slot);
-    std::optional<std::pair<size_t, std::string_view>> paramTarget(Slot const& slot, std::string_view key);
-    void uploadParams(Slot const& slot, Program const& program, size_t step);
-
-    // Tweens
-    void startTween(Slot& slot, uint32_t index, vfx::Value to, vfx::TweenInfo info);
-    bool stepTween(Tween& tween, vfx::Value& target, float delta);
-    void stepTweens(Slot& slot);
 } // namespace imeslib

@@ -1,5 +1,8 @@
-#include "Gl.hpp"
-#include "Registry.hpp"
+#include "render/Capture.hpp"
+
+#include "fx/Params.hpp"
+#include "fx/Registry.hpp"
+#include "render/Gl.hpp"
 
 #include <Geode/Geode.hpp>
 #include <Geode/modify/CCNode.hpp>
@@ -128,13 +131,13 @@ namespace imeslib {
         for (auto slot : ranked | std::views::values) {
             auto start = passes.size();
             for (size_t step = 0; step < slot->steps.size(); step++) {
-                auto shader = registry.find(slot->steps[step]);
-                if (shader == registry.end() || !shader->second.program.name) {
+                auto const& program = registry.at(slot->steps[step]).program;
+                if (!program.name) {
                     passes.resize(start);
                     break;
                 }
                 passes.push_back({
-                    &shader->second.program,
+                    &program,
                     static_cast<size_t>(slot - slots.data()),
                     slot->gen,
                     step,

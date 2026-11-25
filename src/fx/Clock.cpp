@@ -1,4 +1,6 @@
-#include "Registry.hpp"
+#include "fx/Registry.hpp"
+#include "fx/Tween.hpp"
+#include "render/Capture.hpp"
 
 #include <Geode/Geode.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>

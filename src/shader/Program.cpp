@@ -1,6 +1,6 @@
-#include "Program.hpp"
+#include "shader/Program.hpp"
 
-#include "Gl.hpp"
+#include "render/Gl.hpp"
 
 #include <Geode/Geode.hpp>
 #include <algorithm>
@@ -133,26 +133,11 @@ namespace imeslib {
             );
             std::string_view view(name.data(), written);
             if (view.ends_with("[0]")) view.remove_suffix(3);
-            if (std::ranges::contains(builtinUniforms, view)) continue;
             auto key = std::string(view);
             uniform.location = glGetUniformLocation(program, key.c_str());
             uniforms.emplace(std::move(key), uniform);
         }
         return uniforms;
-    }
-
-    static Builtins builtinLocations(GLuint program) {
-        return {
-            .scene = glGetUniformLocation(program, "u_scene"),
-            .input = glGetUniformLocation(program, "u_input"),
-            .prev = glGetUniformLocation(program, "u_prev"),
-            .time = glGetUniformLocation(program, "u_time"),
-            .delta = glGetUniformLocation(program, "u_delta"),
-            .resolution = glGetUniformLocation(program, "u_resolution"),
-            .texel = glGetUniformLocation(program, "u_texel"),
-            .transparent = glGetUniformLocation(program, "u_transparent"),
-            .intensity = glGetUniformLocation(program, "u_intensity"),
-        };
     }
 
     // Limits
@@ -263,27 +248,16 @@ namespace imeslib {
         }
     }
 
-    static Result<> checkLimits(GLuint program, bool prev) {
-        GLint count = 0;
-        GLint maxLength = 0;
-        glGetProgramiv(program, GL_ACTIVE_UNIFORMS, &count);
-        glGetProgramiv(program, GL_ACTIVE_UNIFORM_MAX_LENGTH, &maxLength);
-
+    static Result<> checkLimits(std::map<std::string, Uniform, std::less<>> const& uniforms, bool prev) {
         std::vector<Packed> packed;
         GLint samplers = 0;
-        std::string name(maxLength, '\0');
-        for (GLint i = 0; i < count; i++) {
-            GLint size = 0;
-            GLenum type = 0;
-            GLsizei written = 0;
-            glGetActiveUniform(program, i, maxLength, &written, &size, &type, name.data());
-            std::string_view view(name.data(), written);
-            if (type == GL_SAMPLER_2D || type == GL_SAMPLER_CUBE) {
-                if (!std::ranges::contains(builtinUniforms, view)) samplers += size;
+        for (auto const& [name, uniform] : uniforms) {
+            if (uniform.type == GL_SAMPLER_2D || uniform.type == GL_SAMPLER_CUBE) {
+                if (!std::ranges::contains(builtinUniforms, name)) samplers += uniform.size;
                 continue;
             }
-            auto shape = shapeOf(type);
-            shape.height *= size;
+            auto shape = shapeOf(uniform.type);
+            shape.height *= uniform.size;
             packed.push_back(shape);
         }
 
@@ -330,11 +304,29 @@ namespace imeslib {
             return Err(log);
         }
 
-        auto builtins = builtinLocations(program);
-        if (auto limits = checkLimits(program, builtins.prev != -1); !limits) {
+        auto uniforms = activeUniforms(program);
+        auto location = [&](std::string_view name) {
+            auto uniform = uniforms.find(name);
+            return uniform == uniforms.end() ? -1 : uniform->second.location;
+        };
+        Builtins builtins = {
+            .scene = location("u_scene"),
+            .input = location("u_input"),
+            .prev = location("u_prev"),
+            .time = location("u_time"),
+            .delta = location("u_delta"),
+            .resolution = location("u_resolution"),
+            .texel = location("u_texel"),
+            .transparent = location("u_transparent"),
+            .intensity = location("u_intensity"),
+        };
+        if (auto limits = checkLimits(uniforms, builtins.prev != -1); !limits) {
             ccGLDeleteProgram(program);
             return Err(limits.unwrapErr());
         }
-        return Ok(Program{program, activeUniforms(program), builtins});
+        std::erase_if(uniforms, [](auto const& entry) {
+            return std::ranges::contains(builtinUniforms, entry.first);
+        });
+        return Ok(Program{program, std::move(uniforms), builtins});
     }
 } // namespace imeslib

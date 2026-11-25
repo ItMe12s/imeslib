@@ -1,6 +1,10 @@
 #define GEODE_DEFINE_EVENT_EXPORTS
-#include "../include/vfx.hpp"
-#include "Registry.hpp"
+#include "fx/Params.hpp"
+#include "fx/Registry.hpp"
+#include "fx/Tween.hpp"
+#include "render/Capture.hpp"
+#include "shader/Loader.hpp"
+#include "vfx.hpp"
 
 #include <algorithm>
 #include <set>
@@ -22,6 +26,11 @@ namespace imeslib {
         if (!slot && firstTime(fmt::format("{} {} {}", function, fx.id, fx.gen)))
             log::warn("{} called with an invalid fx #{} gen {}", function, fx.id, fx.gen);
         return slot;
+    }
+
+    static Slot* paramSlot(vfx::Param param, char const* function) {
+        auto slot = findOrWarn(param.fx, function);
+        return slot && param.index > 0 && param.index <= slot->params.size() ? slot : nullptr;
     }
 
     void warnOnce(Slot const& slot, std::string_view what, std::string const& key) {
@@ -248,12 +257,11 @@ imeslib::vfx::Param imeslib::vfx::detail::param(Fx fx, std::string key) {
     if (existing != slot->params.end())
         return {fx, static_cast<uint32_t>(existing - slot->params.begin() + 1)};
     auto target = imeslib::paramTarget(*slot, key);
-    auto entry = target ? registry.find(slot->steps[target->first]) : registry.end();
-    if (entry == registry.end()) {
+    if (!target) {
         imeslib::warnOnce(*slot, "unknown uniform", key);
         return {};
     }
-    auto const& uniforms = entry->second.program.uniforms;
+    auto const& uniforms = registry.at(slot->steps[target->first]).program.uniforms;
     auto uniform = uniforms.find(target->second);
     if (uniform == uniforms.end()) {
         imeslib::warnOnce(*slot, "unknown uniform", key);
@@ -269,8 +277,8 @@ imeslib::vfx::Param imeslib::vfx::detail::param(Fx fx, std::string key) {
 }
 
 void imeslib::vfx::detail::setParam(Param param, Value value) {
-    auto slot = findOrWarn(param.fx, "setParam");
-    if (!slot || param.index == 0 || param.index > slot->params.size()) return;
+    auto slot = paramSlot(param, "setParam");
+    if (!slot) return;
     slot->tweens.erase(param.index);
     auto& current = slot->params[param.index - 1].second;
     auto texture = std::holds_alternative<Texture>(current) || std::holds_alternative<Texture>(value);
@@ -279,14 +287,14 @@ void imeslib::vfx::detail::setParam(Param param, Value value) {
 }
 
 imeslib::vfx::Value imeslib::vfx::detail::getParam(Param param) {
-    auto slot = findOrWarn(param.fx, "getParam");
-    if (!slot || param.index == 0 || param.index > slot->params.size()) return {};
+    auto slot = paramSlot(param, "getParam");
+    if (!slot) return {};
     return slot->params[param.index - 1].second;
 }
 
 void imeslib::vfx::detail::tween(Param param, Value to, TweenInfo info) {
-    auto slot = findOrWarn(param.fx, "tween");
-    if (!slot || param.index == 0 || param.index > slot->params.size()) return;
+    auto slot = paramSlot(param, "tween");
+    if (!slot) return;
     imeslib::startTween(*slot, param.index, std::move(to), info);
 }
 

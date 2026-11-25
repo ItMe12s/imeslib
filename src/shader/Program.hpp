@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../include/vfx.hpp"
+#include "vfx.hpp"
 
 #include <Geode/Result.hpp>
 #include <Geode/cocos/platform/CCGL.h>

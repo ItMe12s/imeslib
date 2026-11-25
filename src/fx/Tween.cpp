@@ -1,4 +1,6 @@
-#include "Registry.hpp"
+#include "fx/Tween.hpp"
+
+#include "fx/Registry.hpp"
 
 #include <Geode/Geode.hpp>
 #include <algorithm>
