@@ -38,6 +38,7 @@ namespace imeslib {
     struct Pass {
         Program const* program;
         Slot const* slot;
+        size_t step;
     };
 
     template <class T>
@@ -76,9 +77,15 @@ namespace imeslib {
         });
         std::vector<Pass> passes;
         for (auto slot : ranked | std::views::values) {
-            auto shader = registry.find(slot->shader);
-            if (shader != registry.end() && shader->second.program.name)
-                passes.push_back({&shader->second.program, slot});
+            auto start = passes.size();
+            for (size_t step = 0; step < slot->steps.size(); step++) {
+                auto shader = registry.find(slot->steps[step]);
+                if (shader == registry.end() || !shader->second.program.name) {
+                    passes.resize(start);
+                    break;
+                }
+                passes.push_back({&shader->second.program, slot, step});
+            }
         }
         return passes;
     }
@@ -105,8 +112,9 @@ namespace imeslib {
         auto program = pass.program->name;
         auto const& builtins = pass.program->builtins;
         ccGLUseProgram(program);
-        uploadParams(*pass.slot, *pass.program);
+        uploadParams(*pass.slot, *pass.program, pass.step);
         glUniform1i(builtins.scene, 0);
+        glUniform1i(builtins.input, 0);
         glUniform2f(builtins.resolution, static_cast<float>(w), static_cast<float>(h));
         glUniform2f(builtins.texel, 1.f / static_cast<float>(w), 1.f / static_cast<float>(h));
         glUniform1f(builtins.time, pass.slot->time);

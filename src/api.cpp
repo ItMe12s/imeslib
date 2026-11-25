@@ -26,7 +26,7 @@ namespace imeslib {
 
     void warnOnce(Slot const& slot, std::string_view what, std::string const& key) {
         if (firstTime(fmt::format("{} {} {}", slot.created, what, key)))
-            log::warn("{} ({}): {} {}", slot.shader, slot.owner->getID(), what, key);
+            log::warn("{} ({}): {} {}", slot.steps, slot.owner->getID(), what, key);
     }
 
     static void sendState(vfx::Fx fx, vfx::State state) {
@@ -84,7 +84,7 @@ std::vector<std::string> imeslib::vfx::list() {
             fx.push_back(
                 fmt::format(
                     "{} #{} ({}) {} targets {}",
-                    slots[i].shader,
+                    slots[i].steps,
                     i + 1,
                     slots[i].owner->getID(),
                     slots[i].shown ? "shown" : "hidden",
@@ -95,19 +95,24 @@ std::vector<std::string> imeslib::vfx::list() {
     return fx;
 }
 
-Result<imeslib::vfx::Fx> imeslib::vfx::detail::create(Mod* caller, std::string shader, Params params) {
-    auto entry = registry.find(shader);
-    if (entry == registry.end()) return Err("unknown shader {}", shader);
-    auto& [filename, program] = entry->second;
-    if (!program.name) {
-        GEODE_UNWRAP_INTO(program, compileFile(filename));
+Result<imeslib::vfx::Fx> imeslib::vfx::detail::create(
+    Mod* caller, std::vector<std::string> steps, Params params
+) {
+    if (steps.empty()) return Err("fx needs at least one shader");
+    for (auto const& name : steps) {
+        auto entry = registry.find(name);
+        if (entry == registry.end()) return Err("unknown shader {}", name);
+        auto& [filename, program] = entry->second;
+        if (!program.name) {
+            GEODE_UNWRAP_INTO(program, compileFile(filename));
+        }
     }
 
     static uint64_t counter = 0;
     auto slot = std::ranges::find(slots, false, &Slot::alive);
     if (slot == slots.end()) slot = slots.emplace(slots.end());
     *slot = {
-        .shader = std::move(shader),
+        .steps = std::move(steps),
         .owner = caller,
         .params = std::move(params),
         .gen = slot->gen,
@@ -122,7 +127,7 @@ Result<imeslib::vfx::Fx> imeslib::vfx::detail::play(
     Mod* caller, std::string shader, Target target, Params params, float duration
 ) {
     if (!(duration > 0.f)) return Err("play duration must be positive");
-    GEODE_UNWRAP_INTO(auto fx, create(caller, std::move(shader), std::move(params)));
+    GEODE_UNWRAP_INTO(auto fx, create(caller, {std::move(shader)}, std::move(params)));
     find(fx)->lifetime = duration;
     addTarget(fx, std::move(target));
     show(fx, {.time = 0.f});
@@ -221,10 +226,14 @@ imeslib::vfx::Param imeslib::vfx::detail::param(Fx fx, std::string key) {
     auto existing = std::ranges::find(slot->params, key, &vfx::Params::value_type::first);
     if (existing != slot->params.end())
         return {fx, static_cast<uint32_t>(existing - slot->params.begin() + 1)};
-    auto entry = registry.find(slot->shader);
-    if (entry == registry.end()) return {};
+    auto target = imeslib::paramTarget(*slot, key);
+    auto entry = target ? registry.find(slot->steps[target->first]) : registry.end();
+    if (entry == registry.end()) {
+        imeslib::warnOnce(*slot, "unknown uniform", key);
+        return {};
+    }
     auto const& uniforms = entry->second.program.uniforms;
-    auto uniform = uniforms.find(key);
+    auto uniform = uniforms.find(target->second);
     if (uniform == uniforms.end()) {
         imeslib::warnOnce(*slot, "unknown uniform", key);
         return {};

@@ -6,6 +6,9 @@
 #include <array>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <tuple>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -165,15 +168,27 @@ namespace imeslib {
         }
     }
 
+    std::optional<std::pair<size_t, std::string_view>> paramTarget(
+        Slot const& slot, std::string_view key
+    ) {
+        if (slot.steps.size() == 1) return std::pair{size_t{0}, key};
+        auto dot = key.find('.');
+        if (dot == std::string_view::npos) return std::nullopt;
+        auto index = numFromString<size_t>(key.substr(0, dot)).unwrapOr(slot.steps.size());
+        if (index >= slot.steps.size()) return std::nullopt;
+        return std::pair{index, key.substr(dot + 1)};
+    }
+
     static void bindTexture(
-        Slot const& slot, Program const& program, std::string const& key, Uniform const& u, GLint& unit
+        Slot const& slot, Program const& program, std::string const& key, std::string_view name,
+        Uniform const& u, GLint& unit
     ) {
         auto sampler = slot.textures.find(key);
         if (sampler == slot.textures.end()) {
             glUniform1i(u.location, clearUnit);
             return;
         }
-        if (unit >= clearUnit) {
+        if (unit >= inputUnit) {
             warnOnce(slot, "no texture unit for", key);
             glUniform1i(u.location, clearUnit);
             return;
@@ -181,29 +196,37 @@ namespace imeslib {
         ccGLBindTexture2DN(unit, sampler->second.texture->getName());
         glUniform1i(u.location, unit);
         unit++;
-        auto rect = program.uniforms.find(key + "_rect");
+        auto rect = program.uniforms.find(std::string(name) + "_rect");
         if (rect != program.uniforms.end() && rect->second.type == GL_FLOAT_VEC4 &&
             rect->second.size == 1)
             glUniform4fv(rect->second.location, 1, sampler->second.rect.data());
     }
 
     // Bind
-    void uploadParams(Slot const& slot, Program const& program) {
+    void uploadParams(Slot const& slot, Program const& program, size_t step) {
         GLint unit = 1;
         bindClearTexture();
+        std::vector<std::tuple<std::string_view, std::string const*, vfx::Value const*>> own;
+        for (auto const& [key, value] : slot.params) {
+            auto target = paramTarget(slot, key);
+            if (!target) warnOnce(slot, "unknown uniform", key);
+            else if (target->first == step) own.emplace_back(target->second, &key, &value);
+        }
         for (auto const& [name, uniform] : program.uniforms) {
-            if (!std::ranges::contains(slot.params, name, &vfx::Params::value_type::first))
+            if (!std::ranges::contains(own, name, [](auto const& p) {
+                    return std::get<0>(p);
+                }))
                 zero(uniform);
         }
-        for (auto const& [key, value] : slot.params) {
-            auto uniform = program.uniforms.find(key);
-            if (uniform == program.uniforms.end()) warnOnce(slot, "unknown uniform", key);
-            else if (!upload(uniform->second, value)) {
-                warnOnce(slot, "type mismatch on", key);
+        for (auto const& [name, key, value] : own) {
+            auto uniform = program.uniforms.find(name);
+            if (uniform == program.uniforms.end()) warnOnce(slot, "unknown uniform", *key);
+            else if (!upload(uniform->second, *value)) {
+                warnOnce(slot, "type mismatch on", *key);
                 zero(uniform->second);
             }
-            else if (std::holds_alternative<vfx::Texture>(value))
-                bindTexture(slot, program, key, uniform->second, unit);
+            else if (std::holds_alternative<vfx::Texture>(*value))
+                bindTexture(slot, program, *key, name, uniform->second, unit);
         }
     }
 } // namespace imeslib

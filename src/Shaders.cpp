@@ -48,7 +48,7 @@ namespace imeslib {
     static void rebuildGl() {
         for (auto& [name, shader] : registry) {
             auto used = std::ranges::any_of(slots, [&](Slot const& slot) {
-                return slot.alive && slot.shader == name;
+                return slot.alive && std::ranges::contains(slot.steps, name);
             });
             if (!used) continue;
             auto program = compileFile(shader.file);

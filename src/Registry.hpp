@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace imeslib {
@@ -31,7 +32,7 @@ namespace imeslib {
     };
 
     struct Slot {
-        std::string shader;
+        std::vector<std::string> steps;
         geode::Mod* owner = nullptr;
         vfx::Params params;
         std::vector<vfx::Target> targets;
@@ -76,7 +77,8 @@ namespace imeslib {
     // Params
     std::optional<vfx::Value> defaultValue(Uniform const& u);
     void resolveTextures(Slot& slot);
-    void uploadParams(Slot const& slot, Program const& program);
+    std::optional<std::pair<size_t, std::string_view>> paramTarget(Slot const& slot, std::string_view key);
+    void uploadParams(Slot const& slot, Program const& program, size_t step);
 
     // Tweens
     void startTween(Slot& slot, uint32_t index, vfx::Value to, vfx::TweenInfo info);

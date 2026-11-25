@@ -40,6 +40,7 @@ namespace imeslib {
     // GLSL ES 1.00 and 1.20 continue at line + 1 after #line, so #line 0 makes the effect start at line 1
     constexpr std::string_view fragmentHeader =
         "uniform sampler2D u_scene;\n"
+        "uniform sampler2D u_input;\n"
         "uniform float u_time;\n"
         "uniform float u_delta;\n"
         "uniform vec2 u_resolution;\n"
@@ -56,12 +57,22 @@ namespace imeslib {
     constexpr std::string_view fragmentMain =
         "\nvoid main() {\n"
         "    vec4 scene = sceneAt(v_uv);\n"
-        "    vec4 color = mix(scene, effect(scene, v_uv), u_intensity);\n"
+        "    vec4 source = texture2D(u_input, v_uv);\n"
+        "    if (u_transparent) source = vec4(source.rgb / max(source.a, 0.0001), source.a);\n"
+        "    vec4 color = mix(source, effect(scene, v_uv), u_intensity);\n"
         "    gl_FragColor = u_transparent ? vec4(color.rgb * color.a, color.a) : color;\n"
         "}\n";
 
-    constexpr std::array<std::string_view, 7> builtinUniforms =
-        {"u_scene", "u_time", "u_delta", "u_resolution", "u_texel", "u_transparent", "u_intensity"};
+    constexpr std::array<std::string_view, 8> builtinUniforms = {
+        "u_scene",
+        "u_input",
+        "u_time",
+        "u_delta",
+        "u_resolution",
+        "u_texel",
+        "u_transparent",
+        "u_intensity",
+    };
 
     // Compile helpers
     static std::string infoLog(GLuint name, bool shader) {
@@ -124,6 +135,7 @@ namespace imeslib {
     static Builtins builtinLocations(GLuint program) {
         return {
             .scene = glGetUniformLocation(program, "u_scene"),
+            .input = glGetUniformLocation(program, "u_input"),
             .time = glGetUniformLocation(program, "u_time"),
             .delta = glGetUniformLocation(program, "u_delta"),
             .resolution = glGetUniformLocation(program, "u_resolution"),

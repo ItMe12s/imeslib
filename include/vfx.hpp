@@ -7,6 +7,7 @@
 #include <array>
 #include <concepts>
 #include <cstdint>
+#include <initializer_list>
 #include <string>
 #include <variant>
 #include <vector>
@@ -106,6 +107,10 @@ namespace imeslib::vfx {
         static geode::Result<Fx> create(
             std::string shader, Params params = {}, geode::Mod* caller = geode::Mod::get()
         );
+        static geode::Result<Fx> create(
+            std::initializer_list<std::string> steps, Params params = {},
+            geode::Mod* caller = geode::Mod::get()
+        );
         void destroy() const;
         bool isValid() const;
         void addTarget(Target target) const;
@@ -157,8 +162,9 @@ namespace imeslib::vfx {
         }
 
         GEODE_EVENT_EXPORT(
-            geode::Result<Fx>, create, (geode::Mod * caller, std::string shader, Params params),
-            (caller, shader, params)
+            geode::Result<Fx>, create,
+            (geode::Mod * caller, std::vector<std::string> steps, Params params),
+            (caller, steps, params)
         );
         GEODE_EVENT_EXPORT(
             geode::Result<Fx>, play,
@@ -192,7 +198,13 @@ namespace imeslib::vfx {
 
     // Wrappers
     inline geode::Result<Fx> Fx::create(std::string shader, Params params, geode::Mod* caller) {
-        return detail::create(caller, std::move(shader), std::move(params));
+        return detail::create(caller, {std::move(shader)}, std::move(params));
+    }
+
+    inline geode::Result<Fx> Fx::create(
+        std::initializer_list<std::string> steps, Params params, geode::Mod* caller
+    ) {
+        return detail::create(caller, steps, std::move(params));
     }
 
     inline void Fx::destroy() const {
