@@ -32,7 +32,7 @@ namespace imeslib {
     static Capture worldCapture;
     static Capture hudCapture;
     static Capture gameCapture;
-    static RenderTarget pingTarget;
+    static std::array<RenderTarget, 2> pings;
 
     // Chain
     struct Pass {
@@ -108,19 +108,26 @@ namespace imeslib {
         glDisable(GL_BLEND);
     }
 
-    static void drawPass(Pass const& pass, GLuint source, GLsizei w, GLsizei h, bool transparent) {
+    static void drawPass(
+        Pass const& pass, GLuint source, GLuint input, GLsizei w, GLsizei h, bool transparent
+    ) {
         auto program = pass.program->name;
         auto const& builtins = pass.program->builtins;
+        auto last = pass.step + 1 == pass.slot->steps.size();
         ccGLUseProgram(program);
         uploadParams(*pass.slot, *pass.program, pass.step);
         glUniform1i(builtins.scene, 0);
-        glUniform1i(builtins.input, 0);
+        if (input == source) glUniform1i(builtins.input, 0);
+        else {
+            ccGLBindTexture2DN(inputUnit, input);
+            glUniform1i(builtins.input, inputUnit);
+        }
         glUniform2f(builtins.resolution, static_cast<float>(w), static_cast<float>(h));
         glUniform2f(builtins.texel, 1.f / static_cast<float>(w), 1.f / static_cast<float>(h));
         glUniform1f(builtins.time, pass.slot->time);
         glUniform1f(builtins.delta, pass.slot->delta);
         glUniform1i(builtins.transparent, transparent);
-        glUniform1f(builtins.intensity, pass.slot->fade);
+        glUniform1f(builtins.intensity, last ? pass.slot->fade : 1.f);
         ccGLBindTexture2DN(0, source);
         drawQuad();
     }
@@ -160,29 +167,40 @@ namespace imeslib {
         visit();
         state.capturing = false;
 
-        bool pingReady = false;
-        if (chain.size() > 1) {
+        bool pingReady = true;
+        {
             GlGuard inner;
-            pingReady = pingTarget.resize(w, h);
+            if (chain.size() > 1) pingReady = pings[0].resize(w, h);
+            auto passes = chain | std::views::take(chain.size() - 1);
+            if (pingReady && std::ranges::any_of(passes, [](Pass const& pass) {
+                    return pass.step > 0;
+                }))
+                pingReady = pings[1].resize(w, h);
         }
         auto count = pingReady ? chain.size() : 1;
         auto transparent = backdrop == Backdrop::Transparent;
 
         setDrawState();
-        auto source = &state.target;
-        auto dest = &pingTarget;
+        std::array<RenderTarget*, 3> targets = {&state.target, &pings[0], &pings[1]};
+        auto source = targets[0];
+        auto input = source;
         for (auto const& pass : chain | std::views::take(count - 1)) {
+            if (pass.step == 0) input = source;
+            auto dest = *std::ranges::find_if(targets, [&](auto target) {
+                return target != source && target != input;
+            });
             dest->bind();
-            drawPass(pass, source->texture(), w, h, transparent);
-            std::swap(source, dest);
+            drawPass(pass, source->texture(), input->texture(), w, h, transparent);
+            source = dest;
         }
+        if (chain[count - 1].step == 0) input = source;
         glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
         glViewport(0, 0, w, h);
         if (transparent) {
             glEnable(GL_BLEND);
             ccGLBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
         }
-        drawPass(chain[count - 1], source->texture(), w, h, transparent);
+        drawPass(chain[count - 1], source->texture(), input->texture(), w, h, transparent);
     }
 
     // Refresh
@@ -206,7 +224,8 @@ namespace imeslib {
         for (auto target :
              {&sceneCapture.target, &worldCapture.target, &hudCapture.target, &gameCapture.target})
             deleteNames ? target->release() : target->forget();
-        deleteNames ? pingTarget.release() : pingTarget.forget();
+        for (auto& ping : pings)
+            deleteNames ? ping.release() : ping.forget();
     }
 
     static void prepare(auto& self, std::string const& name, Hook*& out) {

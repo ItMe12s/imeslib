@@ -168,8 +168,9 @@ namespace imeslib::vfx {
         );
         GEODE_EVENT_EXPORT(
             geode::Result<Fx>, play,
-            (geode::Mod * caller, std::string shader, Target target, Params params, float duration),
-            (caller, shader, target, params, duration)
+            (geode::Mod * caller, std::vector<std::string> steps, Target target, Params params,
+             float duration),
+            (caller, steps, target, params, duration)
         );
         GEODE_EVENT_EXPORT(void, destroy, (Fx fx), (fx));
         GEODE_EVENT_EXPORT(bool, isValid, (Fx fx), (fx));
@@ -296,7 +297,16 @@ namespace imeslib::vfx {
         std::string shader, Target target, Params params, float duration,
         geode::Mod* caller = geode::Mod::get()
     ) {
-        return detail::play(caller, std::move(shader), std::move(target), std::move(params), duration);
+        return detail::play(
+            caller, {std::move(shader)}, std::move(target), std::move(params), duration
+        );
+    }
+
+    inline geode::Result<Fx> play(
+        std::initializer_list<std::string> steps, Target target, Params params, float duration,
+        geode::Mod* caller = geode::Mod::get()
+    ) {
+        return detail::play(caller, steps, std::move(target), std::move(params), duration);
     }
 } // namespace imeslib::vfx
 
