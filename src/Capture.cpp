@@ -62,8 +62,8 @@ namespace imeslib {
         std::vector<Pass> passes;
         for (auto slot : found) {
             auto shader = registry.find(slot->shader);
-            if (shader != registry.end() && shader->second.program)
-                passes.push_back({shader->second.program, slot->time, slot->delta});
+            if (shader != registry.end() && shader->second.program.name)
+                passes.push_back({shader->second.program.name, slot->time, slot->delta});
         }
         return passes;
     }

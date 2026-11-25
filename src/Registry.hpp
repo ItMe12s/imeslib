@@ -1,8 +1,8 @@
 #pragma once
 
 #include "../include/vfx.hpp"
+#include "Program.hpp"
 
-#include <Geode/cocos/platform/CCGL.h>
 #include <map>
 #include <string>
 #include <vector>
@@ -12,7 +12,7 @@ namespace imeslib {
     // Types
     struct Shader {
         std::string file;
-        GLuint program = 0;
+        Program program;
     };
 
     struct Slot {

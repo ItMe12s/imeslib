@@ -2,8 +2,22 @@
 
 #include <Geode/Result.hpp>
 #include <Geode/cocos/platform/CCGL.h>
+#include <map>
+#include <string>
 #include <string_view>
 
 namespace imeslib {
-    geode::Result<GLuint> compileProgram(std::string_view effect);
-}
+
+    struct Uniform {
+        GLint location = -1;
+        GLenum type = 0;
+        GLint size = 0;
+    };
+
+    struct Program {
+        GLuint name = 0;
+        std::map<std::string, Uniform, std::less<>> uniforms;
+    };
+
+    geode::Result<Program> compileProgram(std::string_view effect);
+} // namespace imeslib

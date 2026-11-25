@@ -41,7 +41,7 @@ namespace imeslib {
     }
 
     // Shader loading
-    static Result<GLuint> compileFile(std::string const& filename) {
+    static Result<Program> compileFile(std::string const& filename) {
         auto path = CCFileUtils::get()->fullPathForFilename(filename.c_str(), true);
         auto where = [&](std::string error) {
             return fmt::format("{}: {}", path, error);
@@ -67,8 +67,8 @@ namespace imeslib {
     static void dropGl(bool deleteNames) {
         releaseCapture(deleteNames);
         for (auto& [name, shader] : registry) {
-            if (deleteNames && shader.program) ccGLDeleteProgram(shader.program);
-            shader.program = 0;
+            if (deleteNames && shader.program.name) ccGLDeleteProgram(shader.program.name);
+            shader.program = {};
         }
     }
 
@@ -80,7 +80,7 @@ namespace imeslib {
             if (!used) continue;
             auto program = compileFile(shader.file);
             if (!program) log::error("{}", program.unwrapErr());
-            shader.program = program.unwrapOr(0);
+            shader.program = std::move(program).unwrapOr(Program{});
         }
     }
 
@@ -145,7 +145,7 @@ Result<imeslib::vfx::Fx> imeslib::vfx::detail::create(Mod* caller, std::string s
     auto entry = registry.find(shader);
     if (entry == registry.end()) return Err("unknown shader {}", shader);
     auto& [filename, program] = entry->second;
-    if (!program) {
+    if (!program.name) {
         GEODE_UNWRAP_INTO(program, compileFile(filename));
     }
 
@@ -212,8 +212,8 @@ Result<> imeslib::vfx::detail::load(Mod* caller, std::string name, File shader) 
     GEODE_UNWRAP_INTO(auto program, compileFile(path));
 
     auto& entry = registry[fmt::format("{}/{}", caller->getID(), name)];
-    if (entry.program) ccGLDeleteProgram(entry.program);
-    entry = {path, program};
+    if (entry.program.name) ccGLDeleteProgram(entry.program.name);
+    entry = {path, std::move(program)};
     return Ok();
 }
 

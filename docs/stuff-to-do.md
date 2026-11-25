@@ -130,13 +130,15 @@ namespace imeslib::vfx {
 - [ ] `param = value` / `Value v = param`, with overloads so `param = 0.5` works
 - [ ] In a multi-step fx, params are `shader.key` (`"pixelate.size"`)
 - [ ] `fx.set(params)` batch
+- [x] Active uniforms recorded per program with location, type and size, built-ins skipped
 - [ ] Type checked against the uniform from GL introspection, mismatch logs once
 - [ ] `std::vector<float>` fills `float[N]` or `vec4[N]` uniforms
 - [ ] `File` textures load through `CCTextureCache`, `Frame` through `CCSpriteFrameCache`
+- [ ] `Frame` params also set `<key>_rect` (atlas uv origin and size) when the shader declares it
 - [ ] `param.tween(to, time, easing)` runs a cocos `CCActionTween` on an imeslib node that overrides `updateTweenAction(float, const char*)`
 - [ ] imeslib steps each fx's actions with the fx clock, not the global action manager, so tweens follow pause and time warp
 - [ ] New tween on a param replaces the old one, vec and color tween per component
-- [ ] `EasingType` maps by hand to the `CCEase*` actions
+- [ ] Easing through `GameToolbox::getEasedValue` at rate 2, GD's trigger default
 
 ## Lifetime
 

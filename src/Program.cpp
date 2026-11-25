@@ -1,6 +1,8 @@
 #include "Program.hpp"
 
 #include <Geode/Geode.hpp>
+#include <algorithm>
+#include <array>
 #include <vector>
 
 using namespace geode::prelude;
@@ -56,6 +58,9 @@ namespace imeslib {
         "    gl_FragColor = u_transparent ? vec4(color.rgb * color.a, color.a) : color;\n"
         "}\n";
 
+    constexpr std::array<std::string_view, 6> builtinUniforms =
+        {"u_scene", "u_time", "u_delta", "u_resolution", "u_texel", "u_transparent"};
+
     // Compile helpers
     static std::string infoLog(GLuint name, bool shader) {
         GLint length = 0;
@@ -90,8 +95,32 @@ namespace imeslib {
         return Err(log);
     }
 
+    static std::map<std::string, Uniform, std::less<>> activeUniforms(GLuint program) {
+        GLint count = 0;
+        GLint maxLength = 0;
+        glGetProgramiv(program, GL_ACTIVE_UNIFORMS, &count);
+        glGetProgramiv(program, GL_ACTIVE_UNIFORM_MAX_LENGTH, &maxLength);
+
+        std::map<std::string, Uniform, std::less<>> uniforms;
+        std::string name(maxLength, '\0');
+        for (GLint i = 0; i < count; i++) {
+            Uniform uniform;
+            GLsizei written = 0;
+            glGetActiveUniform(
+                program, i, maxLength, &written, &uniform.size, &uniform.type, name.data()
+            );
+            std::string_view view(name.data(), written);
+            if (view.ends_with("[0]")) view.remove_suffix(3);
+            if (std::ranges::contains(builtinUniforms, view)) continue;
+            auto key = std::string(view);
+            uniform.location = glGetUniformLocation(program, key.c_str());
+            uniforms.emplace(std::move(key), uniform);
+        }
+        return uniforms;
+    }
+
     // Program
-    Result<GLuint> compileProgram(std::string_view effect) {
+    Result<Program> compileProgram(std::string_view effect) {
         std::string_view extension = "";
 #ifdef GEODE_IS_MOBILE
         auto extensions = reinterpret_cast<char const*>(glGetString(GL_EXTENSIONS));
@@ -120,7 +149,7 @@ namespace imeslib {
 
         GLint linked = GL_FALSE;
         glGetProgramiv(program, GL_LINK_STATUS, &linked);
-        if (linked == GL_TRUE) return Ok(program);
+        if (linked == GL_TRUE) return Ok(Program{program, activeUniforms(program)});
 
         auto log = infoLog(program, false);
         ccGLDeleteProgram(program);
