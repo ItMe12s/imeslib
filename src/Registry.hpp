@@ -55,6 +55,9 @@ namespace imeslib {
         return slot.alive && slot.gen == fx.gen ? &slot : nullptr;
     }
 
+    // Shaders
+    geode::Result<Program> compileFile(std::string const& filename);
+
     // Capture
     void refreshCapture();
     void releaseCapture(bool deleteNames);

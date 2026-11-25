@@ -1,17 +1,8 @@
 #define GEODE_DEFINE_EVENT_EXPORTS
 #include "../include/vfx.hpp"
-#include "Program.hpp"
 #include "Registry.hpp"
 
-#include <Geode/cocos/include/CCEventType.h>
-#include <Geode/cocos/platform/CCFileUtils.h>
-#include <Geode/cocos/support/CCNotificationCenter.h>
-#include <Geode/loader/Loader.hpp>
-#include <Geode/loader/ModEvent.hpp>
-#include <Geode/modify/GameManager.hpp>
-#include <Geode/utils/file.hpp>
 #include <algorithm>
-#include <map>
 #include <set>
 
 using namespace geode::prelude;
@@ -39,77 +30,7 @@ namespace imeslib {
         auto const* x = std::get_if<vfx::Node>(&a);
         return !x || x->node.lock().data() == std::get<vfx::Node>(b).node.lock().data();
     }
-
-    // Shader loading
-    static Result<Program> compileFile(std::string const& filename) {
-        auto path = CCFileUtils::get()->fullPathForFilename(filename.c_str(), true);
-        auto where = [&](std::string error) {
-            return fmt::format("{}: {}", path, error);
-        };
-        GEODE_UNWRAP_INTO(auto source, file::readString(path).mapErr([&](auto const& e) {
-            return where(e);
-        }));
-        return compileProgram(source).mapErr(where);
-    }
-
-    static void addShaders(Mod* mod) {
-        if (!mod->depends(Mod::get()->getID())) return;
-        auto files = file::readDirectory(mod->getResourcesDir());
-        if (!files) return;
-        for (auto const& path : *files) {
-            if (path.extension() != "fsh") continue;
-            auto name = fmt::format("{}/{}", mod->getID(), *path.stem());
-            registry.try_emplace(name, Shader{name + ".fsh"});
-        }
-    }
-
-    // Context loss
-    static void dropGl(bool deleteNames) {
-        releaseCapture(deleteNames);
-        for (auto& [name, shader] : registry) {
-            if (deleteNames && shader.program.name) ccGLDeleteProgram(shader.program.name);
-            shader.program = {};
-        }
-    }
-
-    static void rebuildGl() {
-        for (auto& [name, shader] : registry) {
-            auto used = std::ranges::any_of(slots, [&](Slot const& slot) {
-                return slot.alive && slot.shader == name;
-            });
-            if (!used) continue;
-            auto program = compileFile(shader.file);
-            if (!program) log::error("{}", program.unwrapErr());
-            shader.program = std::move(program).unwrapOr(Program{});
-        }
-    }
-
-    class ContextObserver : public CCObject {
-    public:
-        static ContextObserver* create() {
-            auto ret = new ContextObserver();
-            ret->autorelease();
-            return ret;
-        }
-
-        void onForeground(CCObject*) {
-            dropGl(false);
-            rebuildGl();
-        }
-    };
 } // namespace imeslib
-
-// Startup
-$execute {
-    for (auto mod : Loader::get()->getAllMods()) {
-        if (mod->isLoaded()) imeslib::addShaders(mod);
-    }
-    ModStateEvent()
-        .listen([](ModEventType type, Mod* mod) {
-            if (type == ModEventType::Loaded) imeslib::addShaders(mod);
-        })
-        .leak();
-}
 
 // Exports
 int imeslib::vfx::apiVersion() {
@@ -276,26 +197,3 @@ Result<> imeslib::vfx::detail::load(Mod* caller, std::string name, File shader) 
     entry = {path, std::move(program)};
     return Ok();
 }
-
-// Context hooks
-$on_mod(Loaded) {
-    static Ref<imeslib::ContextObserver> observer = imeslib::ContextObserver::create();
-    CCNotificationCenter::sharedNotificationCenter()->addObserver(
-        observer,
-        callfuncO_selector(imeslib::ContextObserver::onForeground),
-        EVENT_COME_TO_FOREGROUND,
-        nullptr
-    );
-}
-
-class $modify(ContextManager, GameManager) {
-    void reloadAllStep2() {
-        if (m_switchModes) imeslib::dropGl(true);
-        GameManager::reloadAllStep2();
-    }
-
-    void reloadAllStep5() {
-        GameManager::reloadAllStep5();
-        if (m_switchModes) imeslib::rebuildGl();
-    }
-};
