@@ -6,6 +6,9 @@
 
 namespace imeslib {
 
+    // Constants
+    constexpr GLint textureUnits = 8;
+
     // State guard
     class GlGuard {
     public:
@@ -27,7 +30,7 @@ namespace imeslib {
 
         GLint m_program = 0;
         GLint m_activeTexture = GL_TEXTURE0;
-        std::array<GLint, 8> m_textures = {};
+        std::array<GLint, textureUnits> m_textures = {};
         GLint m_arrayBuffer = 0;
         std::array<Attrib, 3> m_attribs = {};
         GLint m_framebuffer = 0;

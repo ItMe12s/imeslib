@@ -4,18 +4,28 @@
 
 #include <algorithm>
 #include <set>
+#include <string_view>
+#include <utility>
 
 using namespace geode::prelude;
 
 namespace imeslib {
 
     // Helpers
+    static bool firstTime(std::string id) {
+        static std::set<std::string, std::less<>> seen;
+        return seen.insert(std::move(id)).second;
+    }
+
     static Slot* findOrWarn(vfx::Fx fx, char const* function) {
         auto slot = find(fx);
-        static std::set<std::string, std::less<>> warned;
-        if (!slot && warned.emplace(function).second)
-            log::warn("{} called with an invalid fx", function);
+        if (!slot && firstTime(function)) log::warn("{} called with an invalid fx", function);
         return slot;
+    }
+
+    void warnOnce(Slot const& slot, std::string_view what, std::string const& key) {
+        if (firstTime(fmt::format("{} {} {}", slot.created, what, key)))
+            log::warn("{} ({}): {} {}", slot.shader, slot.owner->getID(), what, key);
     }
 
     static void setShown(vfx::Fx fx, bool shown, char const* function) {

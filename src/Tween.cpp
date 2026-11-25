@@ -5,7 +5,6 @@
 #include <cmath>
 #include <numbers>
 #include <optional>
-#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -13,6 +12,7 @@
 using namespace geode::prelude;
 
 namespace imeslib {
+
     // Easing
     constexpr float backOvershoot = 1.70158f;
     constexpr float elasticCycles = 6.5f;
@@ -66,10 +66,6 @@ namespace imeslib {
     }
 
     // Lerp
-    static float mix(float a, float b, float t) {
-        return a + (b - a) * t;
-    }
-
     static std::optional<vfx::Value> lerp(vfx::Value const& a, vfx::Value const& b, float t) {
         if (a.index() != b.index()) return std::nullopt;
         return std::visit(
@@ -77,29 +73,34 @@ namespace imeslib {
                 using T = std::decay_t<decltype(x)>;
                 auto const& y = std::get<T>(b);
                 if constexpr (std::is_same_v<T, float>) {
-                    return vfx::Value(mix(x, y, t));
+                    return vfx::Value(std::lerp(x, y, t));
                 }
                 else if constexpr (std::is_same_v<T, CCPoint>) {
-                    return vfx::Value(CCPoint{mix(x.x, y.x, t), mix(x.y, y.y, t)});
+                    return vfx::Value(CCPoint{std::lerp(x.x, y.x, t), std::lerp(x.y, y.y, t)});
                 }
                 else if constexpr (
                     std::is_same_v<T, std::array<float, 3>> || std::is_same_v<T, std::array<float, 4>>
                 ) {
                     T out;
                     for (size_t i = 0; i < out.size(); i++)
-                        out[i] = mix(x[i], y[i], t);
+                        out[i] = std::lerp(x[i], y[i], t);
                     return vfx::Value(out);
                 }
                 else if constexpr (std::is_same_v<T, ccColor4F>) {
                     return vfx::Value(
-                        ccColor4F{mix(x.r, y.r, t), mix(x.g, y.g, t), mix(x.b, y.b, t), mix(x.a, y.a, t)}
+                        ccColor4F{
+                            std::lerp(x.r, y.r, t),
+                            std::lerp(x.g, y.g, t),
+                            std::lerp(x.b, y.b, t),
+                            std::lerp(x.a, y.a, t)
+                        }
                     );
                 }
                 else if constexpr (std::is_same_v<T, std::vector<float>>) {
                     if (x.size() != y.size()) return std::nullopt;
                     std::vector<float> out(x.size());
                     for (size_t i = 0; i < x.size(); i++)
-                        out[i] = mix(x[i], y[i], t);
+                        out[i] = std::lerp(x[i], y[i], t);
                     return vfx::Value(std::move(out));
                 }
                 else {

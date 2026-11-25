@@ -1,14 +1,11 @@
+#include "Gl.hpp"
 #include "Registry.hpp"
 
 #include <Geode/Geode.hpp>
 #include <algorithm>
 #include <array>
-#include <cstdint>
 #include <optional>
-#include <set>
 #include <string>
-#include <string_view>
-#include <utility>
 #include <variant>
 #include <vector>
 
@@ -16,6 +13,7 @@ using namespace geode::prelude;
 
 namespace imeslib {
 
+    // Upload
     static bool upload(Uniform const& u, vfx::Value const& value) {
         return std::visit(
             [&](auto const& v) {
@@ -99,12 +97,7 @@ namespace imeslib {
         }
     }
 
-    void warnOnce(Slot const& slot, std::string_view what, std::string const& key) {
-        static std::set<std::pair<uint64_t, std::string>> warned;
-        if (warned.emplace(slot.created, fmt::format("{} {}", what, key)).second)
-            log::warn("{} ({}): {} {}", slot.shader, slot.owner->getID(), what, key);
-    }
-
+    // Defaults
     std::optional<vfx::Value> defaultValue(Uniform const& u) {
         auto count = static_cast<size_t>(u.size);
         switch (u.type) {
@@ -123,6 +116,7 @@ namespace imeslib {
         }
     }
 
+    // Textures
     void resolveTextures(Slot& slot) {
         slot.textures.clear();
         for (auto const& [key, value] : slot.params) {
@@ -169,13 +163,12 @@ namespace imeslib {
     static void bindTexture(
         Slot const& slot, Program const& program, std::string const& key, Uniform const& u, GLint& unit
     ) {
-        constexpr GLint maxTextureUnits = 8;
         auto sampler = slot.textures.find(key);
         if (sampler == slot.textures.end()) {
             glUniform1i(u.location, 0);
             return;
         }
-        if (unit >= maxTextureUnits) {
+        if (unit >= textureUnits) {
             warnOnce(slot, "no texture unit for", key);
             glUniform1i(u.location, 0);
             return;
@@ -189,6 +182,7 @@ namespace imeslib {
             glUniform4fv(rect->second.location, 1, sampler->second.rect.data());
     }
 
+    // Bind
     void uploadParams(Slot const& slot, Program const& program) {
         GLint unit = 1;
         for (auto const& [name, uniform] : program.uniforms) {

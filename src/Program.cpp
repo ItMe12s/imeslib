@@ -119,6 +119,17 @@ namespace imeslib {
         return uniforms;
     }
 
+    static Builtins builtinLocations(GLuint program) {
+        return {
+            .scene = glGetUniformLocation(program, "u_scene"),
+            .time = glGetUniformLocation(program, "u_time"),
+            .delta = glGetUniformLocation(program, "u_delta"),
+            .resolution = glGetUniformLocation(program, "u_resolution"),
+            .texel = glGetUniformLocation(program, "u_texel"),
+            .transparent = glGetUniformLocation(program, "u_transparent"),
+        };
+    }
+
     // Program
     Result<Program> compileProgram(std::string_view effect) {
         std::string_view extension = "";
@@ -149,7 +160,8 @@ namespace imeslib {
 
         GLint linked = GL_FALSE;
         glGetProgramiv(program, GL_LINK_STATUS, &linked);
-        if (linked == GL_TRUE) return Ok(Program{program, activeUniforms(program)});
+        if (linked == GL_TRUE)
+            return Ok(Program{program, activeUniforms(program), builtinLocations(program)});
 
         auto log = infoLog(program, false);
         ccGLDeleteProgram(program);

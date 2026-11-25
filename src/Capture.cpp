@@ -16,7 +16,6 @@ namespace imeslib {
     // State
     struct Capture {
         RenderTarget target;
-        Hook* hook = nullptr;
         bool capturing = false;
     };
 
@@ -27,10 +26,12 @@ namespace imeslib {
     };
 
     static bool queued = false;
+    static Hook* sceneHook = nullptr;
+    static Hook* gameHook = nullptr;
     static Capture sceneCapture;
-    static Capture gameCapture;
+    static Capture worldCapture;
     static Capture hudCapture;
-    static Capture fullCapture;
+    static Capture gameCapture;
     static RenderTarget pingTarget;
 
     // Chain
@@ -86,20 +87,15 @@ namespace imeslib {
 
     static void drawPass(Pass const& pass, GLuint source, GLsizei w, GLsizei h, bool transparent) {
         auto program = pass.program->name;
+        auto const& builtins = pass.program->builtins;
         ccGLUseProgram(program);
         uploadParams(*pass.slot, *pass.program);
-        glUniform1i(glGetUniformLocation(program, "u_scene"), 0);
-        glUniform2f(
-            glGetUniformLocation(program, "u_resolution"), static_cast<float>(w), static_cast<float>(h)
-        );
-        glUniform2f(
-            glGetUniformLocation(program, "u_texel"),
-            1.f / static_cast<float>(w),
-            1.f / static_cast<float>(h)
-        );
-        glUniform1f(glGetUniformLocation(program, "u_time"), pass.slot->time);
-        glUniform1f(glGetUniformLocation(program, "u_delta"), pass.slot->delta);
-        glUniform1i(glGetUniformLocation(program, "u_transparent"), transparent);
+        glUniform1i(builtins.scene, 0);
+        glUniform2f(builtins.resolution, static_cast<float>(w), static_cast<float>(h));
+        glUniform2f(builtins.texel, 1.f / static_cast<float>(w), 1.f / static_cast<float>(h));
+        glUniform1f(builtins.time, pass.slot->time);
+        glUniform1f(builtins.delta, pass.slot->delta);
+        glUniform1i(builtins.transparent, transparent);
         ccGLBindTexture2DN(0, source);
         drawQuad();
     }
@@ -176,14 +172,14 @@ namespace imeslib {
         queued = true;
         queueInMainThread([] {
             queued = false;
-            toggle(sceneCapture.hook, anyShown(holds<vfx::Scene>));
-            toggle(gameCapture.hook, anyShown(holds<vfx::Game>) || anyShown(holds<vfx::Hud>));
+            toggle(sceneHook, anyShown(holds<vfx::Scene>));
+            toggle(gameHook, anyShown(holds<vfx::Game>) || anyShown(holds<vfx::Hud>));
         });
     }
 
     void releaseCapture(bool deleteNames) {
         for (auto target :
-             {&sceneCapture.target, &gameCapture.target, &hudCapture.target, &fullCapture.target})
+             {&sceneCapture.target, &worldCapture.target, &hudCapture.target, &gameCapture.target})
             deleteNames ? target->release() : target->forget();
         deleteNames ? pingTarget.release() : pingTarget.forget();
     }
@@ -204,7 +200,7 @@ namespace imeslib {
 // Hooks
 class $modify(CaptureNode, CCNode) {
     static void onModify(auto& self) {
-        imeslib::prepare(self, "cocos2d::CCNode::visit", imeslib::sceneCapture.hook);
+        imeslib::prepare(self, "cocos2d::CCNode::visit", imeslib::sceneHook);
     }
 
     void visit() {
@@ -224,7 +220,7 @@ class $modify(CaptureNode, CCNode) {
 
 class $modify(CaptureGame, GJBaseGameLayer) {
     static void onModify(auto& self) {
-        imeslib::prepare(self, "GJBaseGameLayer::visit", imeslib::gameCapture.hook);
+        imeslib::prepare(self, "GJBaseGameLayer::visit", imeslib::gameHook);
     }
 
     void visit() {
@@ -232,7 +228,7 @@ class $modify(CaptureGame, GJBaseGameLayer) {
         auto noHud = imeslib::chainOf(imeslib::isGame(false));
         auto hudOnly = imeslib::chainOf(imeslib::holds<imeslib::vfx::Hud>);
         imeslib::capture(
-            imeslib::fullCapture,
+            imeslib::gameCapture,
             imeslib::chainOf(imeslib::isGame(true)),
             imeslib::Backdrop::Black,
             [&] {
@@ -244,7 +240,7 @@ class $modify(CaptureGame, GJBaseGameLayer) {
                 }
                 for (auto& child : hud)
                     child->setVisible(false);
-                imeslib::capture(imeslib::gameCapture, noHud, imeslib::Backdrop::Black, [this] {
+                imeslib::capture(imeslib::worldCapture, noHud, imeslib::Backdrop::Black, [this] {
                     GJBaseGameLayer::visit();
                 });
                 for (auto& child : hud)

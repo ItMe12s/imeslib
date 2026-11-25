@@ -14,9 +14,19 @@ namespace imeslib {
         GLint size = 0;
     };
 
+    struct Builtins {
+        GLint scene = -1;
+        GLint time = -1;
+        GLint delta = -1;
+        GLint resolution = -1;
+        GLint texel = -1;
+        GLint transparent = -1;
+    };
+
     struct Program {
         GLuint name = 0;
         std::map<std::string, Uniform, std::less<>> uniforms;
+        Builtins builtins;
     };
 
     geode::Result<Program> compileProgram(std::string_view effect);

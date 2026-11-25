@@ -55,6 +55,8 @@ namespace imeslib {
         return slot.alive && slot.gen == fx.gen ? &slot : nullptr;
     }
 
+    void warnOnce(Slot const& slot, std::string_view what, std::string const& key);
+
     // Shaders
     geode::Result<Program> compileFile(std::string const& filename);
 
@@ -63,7 +65,6 @@ namespace imeslib {
     void releaseCapture(bool deleteNames);
 
     // Params
-    void warnOnce(Slot const& slot, std::string_view what, std::string const& key);
     std::optional<vfx::Value> defaultValue(Uniform const& u);
     void resolveTextures(Slot& slot);
     void uploadParams(Slot const& slot, Program const& program);
