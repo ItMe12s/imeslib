@@ -38,6 +38,7 @@ namespace imeslib {
         bool shown = false;
         float fade = 0.f;
         bool paused = false;
+        bool persist = false;
         uint32_t gen = 0;
         bool alive = false;
         uint64_t created = 0;
@@ -59,6 +60,7 @@ namespace imeslib {
     }
 
     void warnOnce(Slot const& slot, std::string_view what, std::string const& key);
+    void destroyFx(vfx::Fx fx);
 
     // Shaders
     geode::Result<Program> compileFile(std::string const& filename);

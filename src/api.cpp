@@ -33,6 +33,14 @@ namespace imeslib {
         vfx::StateEvent(vfx::detail::key(fx)).send(state);
     }
 
+    void destroyFx(vfx::Fx fx) {
+        auto slot = find(fx);
+        if (!slot) return;
+        *slot = {.gen = slot->gen + 1};
+        refreshCapture();
+        sendState(fx, vfx::State::Destroyed);
+    }
+
     static void setShown(vfx::Fx fx, bool shown, vfx::TweenInfo info, char const* function) {
         auto slot = findOrWarn(fx, function);
         if (!slot) return;
@@ -111,11 +119,7 @@ Result<imeslib::vfx::Fx> imeslib::vfx::detail::create(Mod* caller, std::string s
 }
 
 void imeslib::vfx::detail::destroy(Fx fx) {
-    auto slot = find(fx);
-    if (!slot) return;
-    *slot = {.gen = slot->gen + 1};
-    imeslib::refreshCapture();
-    sendState(fx, State::Destroyed);
+    imeslib::destroyFx(fx);
 }
 
 bool imeslib::vfx::detail::isValid(Fx fx) {
@@ -172,6 +176,12 @@ void imeslib::vfx::detail::resume(Fx fx) {
 bool imeslib::vfx::detail::isPaused(Fx fx) {
     auto slot = find(fx);
     return slot && slot->paused;
+}
+
+void imeslib::vfx::detail::setPersist(Fx fx, bool persist) {
+    auto slot = findOrWarn(fx, "setPersist");
+    if (!slot) return;
+    slot->persist = persist;
 }
 
 imeslib::vfx::Param imeslib::vfx::detail::param(Fx fx, std::string key) {

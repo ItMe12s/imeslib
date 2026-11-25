@@ -3,12 +3,15 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <algorithm>
+#include <vector>
 
 using namespace geode::prelude;
 
 namespace imeslib {
     constexpr float maxDelta = 0.1f;
     static float gameDelta = 0.f;
+    // compared only, a WeakRef would keep the layer and its get() alive into the next scene
+    static GJBaseGameLayer* seenGame = nullptr;
 
     static bool inGame(Slot const& slot) {
         auto game = GJBaseGameLayer::get();
@@ -21,6 +24,31 @@ namespace imeslib {
         });
     }
 
+    static void reapTargets() {
+        auto layer = GJBaseGameLayer::get();
+        auto gameDied = seenGame && seenGame != layer;
+        seenGame = layer;
+        auto lost = false;
+        std::vector<vfx::Fx> orphans;
+        for (size_t i = 0; i < slots.size(); i++) {
+            auto& slot = slots[i];
+            if (!slot.alive) continue;
+            auto count = slot.targets.size();
+            std::erase_if(slot.targets, [&](vfx::Target const& target) {
+                auto node = std::get_if<vfx::Node>(&target);
+                if (!node) return gameDied && !std::holds_alternative<vfx::Scene>(target);
+                return !node->node.lock();
+            });
+            if (slot.targets.size() == count) continue;
+            lost = true;
+            if (slot.targets.empty() && !slot.persist)
+                orphans.push_back({static_cast<uint32_t>(i + 1), slot.gen});
+        }
+        if (lost) refreshCapture();
+        for (auto fx : orphans)
+            destroyFx(fx);
+    }
+
     class Clock : public CCObject {
     public:
         static Clock* create() {
@@ -31,6 +59,7 @@ namespace imeslib {
 
         // dt is scaled by time warp, the director delta is not
         void update(float) override {
+            reapTargets();
             auto delta = std::min(CCDirector::get()->getDeltaTime(), maxDelta);
             auto game = std::min(gameDelta, maxDelta);
             gameDelta = 0.f;
