@@ -3,6 +3,7 @@
 #include "../include/vfx.hpp"
 #include "Program.hpp"
 
+#include <array>
 #include <map>
 #include <string>
 #include <vector>
@@ -13,6 +14,11 @@ namespace imeslib {
     struct Shader {
         std::string file;
         Program program;
+    };
+
+    struct Sampler {
+        geode::Ref<cocos2d::CCTexture2D> texture;
+        std::array<float, 4> rect = {};
     };
 
     struct Slot {
@@ -26,6 +32,7 @@ namespace imeslib {
         uint64_t created = 0;
         float time = 0.f;
         float delta = 0.f;
+        std::map<std::string, Sampler, std::less<>> textures;
     };
 
     // Registry
@@ -43,5 +50,6 @@ namespace imeslib {
     void releaseCapture(bool deleteNames);
 
     // Params
+    void resolveTextures(Slot& slot);
     void uploadParams(Slot const& slot, Program const& program);
 } // namespace imeslib

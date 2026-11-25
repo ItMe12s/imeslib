@@ -27,7 +27,7 @@ namespace imeslib {
 
         GLint m_program = 0;
         GLint m_activeTexture = GL_TEXTURE0;
-        std::array<GLint, 3> m_textures = {};
+        std::array<GLint, 8> m_textures = {};
         GLint m_arrayBuffer = 0;
         std::array<Attrib, 3> m_attribs = {};
         GLint m_framebuffer = 0;

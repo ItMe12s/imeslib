@@ -160,6 +160,7 @@ Result<imeslib::vfx::Fx> imeslib::vfx::detail::create(Mod* caller, std::string s
         .alive = true,
         .created = ++counter,
     };
+    imeslib::resolveTextures(*slot);
     return Ok(Fx{static_cast<uint32_t>(slot - slots.begin() + 1), slot->gen});
 }
 

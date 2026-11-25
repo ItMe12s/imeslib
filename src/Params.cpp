@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -89,6 +90,7 @@ namespace imeslib {
             case GL_FLOAT_VEC4: glUniform4fv(u.location, u.size, lanes(4)); break;
             case GL_BOOL:
             case GL_INT:
+            case GL_SAMPLER_2D:
                 if (ints.size() < count) ints.resize(count);
                 glUniform1iv(u.location, u.size, ints.data());
                 break;
@@ -96,23 +98,90 @@ namespace imeslib {
         }
     }
 
-    void uploadParams(Slot const& slot, Program const& program) {
+    static void warnOnce(Slot const& slot, std::string_view what, std::string const& key) {
         static std::set<std::pair<uint64_t, std::string>> warned;
-        auto const& id = slot.owner->getID();
+        if (warned.emplace(slot.created, fmt::format("{} {}", what, key)).second)
+            log::warn("{} ({}): {} {}", slot.shader, slot.owner->getID(), what, key);
+    }
+
+    void resolveTextures(Slot& slot) {
+        slot.textures.clear();
+        for (auto const& [key, value] : slot.params) {
+            auto const* spec = std::get_if<vfx::Texture>(&value);
+            if (!spec) continue;
+            Ref<CCTexture2D> texture;
+            std::array<float, 4> rect = {};
+            std::visit(
+                [&](auto const& v) {
+                    using T = std::decay_t<decltype(v)>;
+                    if constexpr (std::is_same_v<T, Ref<CCTexture2D>>) {
+                        if (!v) return warnOnce(slot, "null texture", key);
+                        texture = v;
+                    }
+                    else if constexpr (std::is_same_v<T, vfx::File>) {
+                        texture = CCTextureCache::get()->addImage(v.path.string().c_str(), false);
+                        if (!texture) return warnOnce(slot, "texture not found", key);
+                    }
+                    else {
+                        auto frame = CCSpriteFrameCache::get()->spriteFrameByName(v.name.c_str());
+                        if (!frame) return warnOnce(slot, "frame not found", key);
+                        if (frame->isRotated()) return warnOnce(slot, "rotated frame", key);
+                        texture = frame->getTexture();
+                        auto r = frame->getRectInPixels();
+                        auto w = static_cast<float>(texture->getPixelsWide());
+                        auto h = static_cast<float>(texture->getPixelsHigh());
+                        rect = {
+                            r.origin.x / w,
+                            (r.origin.y + r.size.height) / h,
+                            r.size.width / w,
+                            -r.size.height / h,
+                        };
+                    }
+                },
+                *spec
+            );
+            if (!texture) continue;
+            if (!std::holds_alternative<vfx::Frame>(*spec))
+                rect = {0.f, texture->getMaxT(), texture->getMaxS(), -texture->getMaxT()};
+            slot.textures[key] = {texture, rect};
+        }
+    }
+
+    static void bindTexture(
+        Slot const& slot, Program const& program, std::string const& key, Uniform const& u, GLint& unit
+    ) {
+        constexpr GLint maxTextureUnits = 8;
+        auto sampler = slot.textures.find(key);
+        if (sampler == slot.textures.end()) {
+            glUniform1i(u.location, 0);
+            return;
+        }
+        if (unit >= maxTextureUnits) {
+            warnOnce(slot, "no texture unit for", key);
+            glUniform1i(u.location, 0);
+            return;
+        }
+        ccGLBindTexture2DN(unit, sampler->second.texture->getName());
+        glUniform1i(u.location, unit);
+        unit++;
+        auto rect = program.uniforms.find(key + "_rect");
+        if (rect != program.uniforms.end() && rect->second.type == GL_FLOAT_VEC4 &&
+            rect->second.size == 1)
+            glUniform4fv(rect->second.location, 1, sampler->second.rect.data());
+    }
+
+    void uploadParams(Slot const& slot, Program const& program) {
+        GLint unit = 1;
         for (auto const& [name, uniform] : program.uniforms) {
             if (!std::ranges::contains(slot.params, name, &vfx::Params::value_type::first))
                 zero(uniform);
         }
         for (auto const& [key, value] : slot.params) {
             auto uniform = program.uniforms.find(key);
-            if (uniform == program.uniforms.end()) {
-                if (warned.emplace(slot.created, key).second)
-                    log::warn("{} ({}): unknown uniform {}", slot.shader, id, key);
-            }
-            else if (!upload(uniform->second, value)) {
-                if (warned.emplace(slot.created, key).second)
-                    log::warn("{} ({}): type mismatch on {}", slot.shader, id, key);
-            }
+            if (uniform == program.uniforms.end()) warnOnce(slot, "unknown uniform", key);
+            else if (!upload(uniform->second, value)) warnOnce(slot, "type mismatch on", key);
+            else if (std::holds_alternative<vfx::Texture>(value))
+                bindTexture(slot, program, key, uniform->second, unit);
         }
     }
 } // namespace imeslib

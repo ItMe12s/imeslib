@@ -134,8 +134,9 @@ namespace imeslib::vfx {
 - [x] Type checked against the uniform from GL introspection, mismatch logs once
 - [x] `std::vector<float>` fills `float[N]` or `vec4[N]` uniforms
 - [x] Uniforms an fx has no param for reset to zero each draw, shared programs don't leak values
-- [ ] `File` textures load through `CCTextureCache`, `Frame` through `CCSpriteFrameCache`
-- [ ] `Frame` params also set `<key>_rect` (atlas uv origin and size) when the shader declares it
+- [x] `File` textures load through `CCTextureCache`, `Frame` through `CCSpriteFrameCache`
+- [x] Texture params set `<key>_rect` when declared, y-up uv rect of the image or atlas frame
+- [x] Texture params bind on units 1 to 7, unit 0 is the scene, rotated frames log once
 - [ ] `param.tween(to, time, easing)` runs a cocos `CCActionTween` on an imeslib node that overrides `updateTweenAction(float, const char*)`
 - [ ] imeslib steps each fx's actions with the fx clock, not the global action manager, so tweens follow pause and time warp
 - [ ] New tween on a param replaces the old one, vec and color tween per component
