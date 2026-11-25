@@ -21,6 +21,7 @@ namespace imeslib {
         GLint resolution = -1;
         GLint texel = -1;
         GLint transparent = -1;
+        GLint intensity = -1;
     };
 
     struct Program {

@@ -129,33 +129,37 @@ namespace imeslib {
         slot.tweens[index] = {current, std::move(to), info};
     }
 
+    bool stepTween(Tween& tween, vfx::Value& target, float delta) {
+        auto& info = tween.info;
+        tween.elapsed += delta;
+        auto cycle = info.delay + info.time * (info.reverses ? 2.f : 1.f);
+        auto const& end = info.reverses ? tween.from : tween.to;
+        if (info.repeatCount < 0) {
+            if (tween.elapsed >= cycle)
+                tween.elapsed = cycle + std::fmod(tween.elapsed - cycle, cycle);
+        }
+        else if (tween.elapsed >= cycle * static_cast<float>(info.repeatCount + 1)) {
+            target = end;
+            return true;
+        }
+        auto local = std::fmod(tween.elapsed, cycle) - info.delay;
+        if (local < 0.f) {
+            target = tween.elapsed < cycle ? tween.from : end;
+        }
+        else {
+            auto alpha =
+                local < info.time ? local / info.time : 1.f - (local - info.time) / info.time;
+            target = *lerp(tween.from, tween.to, ease(alpha, info.style, info.direction));
+        }
+        return false;
+    }
+
     void stepTweens(Slot& slot) {
         for (auto it = slot.tweens.begin(); it != slot.tweens.end();) {
             auto& [index, tween] = *it;
-            auto& info = tween.info;
             auto& target = slot.params[index - 1].second;
-            tween.elapsed += slot.delta;
-            auto cycle = info.delay + info.time * (info.reverses ? 2.f : 1.f);
-            auto const& end = info.reverses ? tween.from : tween.to;
-            if (info.repeatCount < 0) {
-                if (tween.elapsed >= cycle)
-                    tween.elapsed = cycle + std::fmod(tween.elapsed - cycle, cycle);
-            }
-            else if (tween.elapsed >= cycle * static_cast<float>(info.repeatCount + 1)) {
-                target = end;
-                it = slot.tweens.erase(it);
-                continue;
-            }
-            auto local = std::fmod(tween.elapsed, cycle) - info.delay;
-            if (local < 0.f) {
-                target = tween.elapsed < cycle ? tween.from : end;
-            }
-            else {
-                auto alpha =
-                    local < info.time ? local / info.time : 1.f - (local - info.time) / info.time;
-                target = *lerp(tween.from, tween.to, ease(alpha, info.style, info.direction));
-            }
-            ++it;
+            if (stepTween(tween, target, slot.delta)) it = slot.tweens.erase(it);
+            else ++it;
         }
     }
 } // namespace imeslib

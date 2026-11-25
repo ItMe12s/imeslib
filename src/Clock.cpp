@@ -21,9 +21,17 @@ namespace imeslib {
             auto delta = std::min(CCDirector::get()->getDeltaTime(), maxDelta);
             for (auto& slot : slots) {
                 if (!slot.alive) continue;
-                slot.delta = delta;
+                slot.delta = slot.paused ? 0.f : delta;
+                if (slot.paused) continue;
                 slot.time += delta;
                 stepTweens(slot);
+                if (!slot.fadeTween) continue;
+                vfx::Value fade = slot.fade;
+                auto done = stepTween(*slot.fadeTween, fade, delta);
+                slot.fade = std::get<float>(fade);
+                if (!done) continue;
+                slot.fadeTween.reset();
+                if (slot.fade <= 0.f) refreshCapture();
             }
         }
     };

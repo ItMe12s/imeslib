@@ -45,6 +45,7 @@ namespace imeslib {
         "uniform vec2 u_resolution;\n"
         "uniform vec2 u_texel;\n"
         "uniform bool u_transparent;\n"
+        "uniform float u_intensity;\n"
         "varying vec2 v_uv;\n"
         "vec4 sceneAt(vec2 uv) {\n"
         "    vec4 c = texture2D(u_scene, uv);\n"
@@ -54,12 +55,13 @@ namespace imeslib {
 
     constexpr std::string_view fragmentMain =
         "\nvoid main() {\n"
-        "    vec4 color = effect(sceneAt(v_uv), v_uv);\n"
+        "    vec4 scene = sceneAt(v_uv);\n"
+        "    vec4 color = mix(scene, effect(scene, v_uv), u_intensity);\n"
         "    gl_FragColor = u_transparent ? vec4(color.rgb * color.a, color.a) : color;\n"
         "}\n";
 
-    constexpr std::array<std::string_view, 6> builtinUniforms =
-        {"u_scene", "u_time", "u_delta", "u_resolution", "u_texel", "u_transparent"};
+    constexpr std::array<std::string_view, 7> builtinUniforms =
+        {"u_scene", "u_time", "u_delta", "u_resolution", "u_texel", "u_transparent", "u_intensity"};
 
     // Compile helpers
     static std::string infoLog(GLuint name, bool shader) {
@@ -127,6 +129,7 @@ namespace imeslib {
             .resolution = glGetUniformLocation(program, "u_resolution"),
             .texel = glGetUniformLocation(program, "u_texel"),
             .transparent = glGetUniformLocation(program, "u_transparent"),
+            .intensity = glGetUniformLocation(program, "u_intensity"),
         };
     }
 

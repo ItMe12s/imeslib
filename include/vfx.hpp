@@ -108,6 +108,9 @@ namespace imeslib::vfx {
         void show(TweenInfo fade = {.time = 0.f}) const;
         void hide(TweenInfo fade = {.time = 0.f}) const;
         bool isShown() const;
+        void pause() const;
+        void resume() const;
+        bool isPaused() const;
         Param param(std::string key) const;
         void set(Params params) const;
     };
@@ -150,6 +153,9 @@ namespace imeslib::vfx {
         GEODE_EVENT_EXPORT(void, show, (Fx fx, TweenInfo fade), (fx, fade));
         GEODE_EVENT_EXPORT(void, hide, (Fx fx, TweenInfo fade), (fx, fade));
         GEODE_EVENT_EXPORT(bool, isShown, (Fx fx), (fx));
+        GEODE_EVENT_EXPORT(void, pause, (Fx fx), (fx));
+        GEODE_EVENT_EXPORT(void, resume, (Fx fx), (fx));
+        GEODE_EVENT_EXPORT(bool, isPaused, (Fx fx), (fx));
         GEODE_EVENT_EXPORT(Param, param, (Fx fx, std::string key), (fx, key));
         GEODE_EVENT_EXPORT(void, setParam, (Param param, Value value), (param, value));
         GEODE_EVENT_EXPORT(Value, getParam, (Param param), (param));
@@ -192,6 +198,18 @@ namespace imeslib::vfx {
 
     inline bool Fx::isShown() const {
         return detail::isShown(*this);
+    }
+
+    inline void Fx::pause() const {
+        detail::pause(*this);
+    }
+
+    inline void Fx::resume() const {
+        detail::resume(*this);
+    }
+
+    inline bool Fx::isPaused() const {
+        return detail::isPaused(*this);
     }
 
     inline Param Fx::param(std::string key) const {

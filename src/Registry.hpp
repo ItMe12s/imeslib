@@ -36,6 +36,8 @@ namespace imeslib {
         vfx::Params params;
         std::vector<vfx::Target> targets;
         bool shown = false;
+        float fade = 0.f;
+        bool paused = false;
         uint32_t gen = 0;
         bool alive = false;
         uint64_t created = 0;
@@ -43,6 +45,7 @@ namespace imeslib {
         float delta = 0.f;
         std::map<std::string, Sampler, std::less<>> textures;
         std::map<uint32_t, Tween> tweens;
+        std::optional<Tween> fadeTween;
     };
 
     // Registry
@@ -71,5 +74,6 @@ namespace imeslib {
 
     // Tweens
     void startTween(Slot& slot, uint32_t index, vfx::Value to, vfx::TweenInfo info);
+    bool stepTween(Tween& tween, vfx::Value& target, float delta);
     void stepTweens(Slot& slot);
 } // namespace imeslib

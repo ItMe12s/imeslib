@@ -55,7 +55,7 @@ namespace imeslib {
     static std::vector<Pass> chainOf(auto&& match) {
         std::vector<Slot const*> found;
         for (auto const& slot : slots) {
-            if (slot.alive && slot.shown && std::ranges::any_of(slot.targets, match))
+            if (slot.alive && slot.fade > 0.f && std::ranges::any_of(slot.targets, match))
                 found.push_back(&slot);
         }
         std::ranges::sort(found, {}, &Slot::created);
@@ -70,7 +70,8 @@ namespace imeslib {
 
     static bool anyShown(auto&& match) {
         return std::ranges::any_of(slots, [&](Slot const& slot) {
-            return slot.alive && slot.shown && std::ranges::any_of(slot.targets, match);
+            return slot.alive && (slot.shown || slot.fade > 0.f) &&
+                std::ranges::any_of(slot.targets, match);
         });
     }
 
@@ -96,6 +97,7 @@ namespace imeslib {
         glUniform1f(builtins.time, pass.slot->time);
         glUniform1f(builtins.delta, pass.slot->delta);
         glUniform1i(builtins.transparent, transparent);
+        glUniform1f(builtins.intensity, pass.slot->fade);
         ccGLBindTexture2DN(0, source);
         drawQuad();
     }

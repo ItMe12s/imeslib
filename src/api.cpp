@@ -29,10 +29,18 @@ namespace imeslib {
             log::warn("{} ({}): {} {}", slot.shader, slot.owner->getID(), what, key);
     }
 
-    static void setShown(vfx::Fx fx, bool shown, char const* function) {
+    static void setShown(vfx::Fx fx, bool shown, vfx::TweenInfo info, char const* function) {
         auto slot = findOrWarn(fx, function);
         if (!slot) return;
         slot->shown = shown;
+        auto target = shown ? 1.f : 0.f;
+        info.time = std::max(info.time, 0.f);
+        info.delay = std::max(info.delay, 0.f);
+        if (info.time == 0.f && info.delay == 0.f) {
+            slot->fadeTween.reset();
+            if (!info.reverses) slot->fade = target;
+        }
+        else slot->fadeTween = Tween{slot->fade, target, info};
         refreshCapture();
     }
 
@@ -127,17 +135,34 @@ void imeslib::vfx::detail::removeTarget(Fx fx, Target target) {
     imeslib::refreshCapture();
 }
 
-void imeslib::vfx::detail::show(Fx fx, TweenInfo) {
-    setShown(fx, true, "show");
+void imeslib::vfx::detail::show(Fx fx, TweenInfo fade) {
+    setShown(fx, true, fade, "show");
 }
 
-void imeslib::vfx::detail::hide(Fx fx, TweenInfo) {
-    setShown(fx, false, "hide");
+void imeslib::vfx::detail::hide(Fx fx, TweenInfo fade) {
+    setShown(fx, false, fade, "hide");
 }
 
 bool imeslib::vfx::detail::isShown(Fx fx) {
     auto slot = find(fx);
     return slot && slot->shown;
+}
+
+void imeslib::vfx::detail::pause(Fx fx) {
+    auto slot = findOrWarn(fx, "pause");
+    if (!slot) return;
+    slot->paused = true;
+}
+
+void imeslib::vfx::detail::resume(Fx fx) {
+    auto slot = findOrWarn(fx, "resume");
+    if (!slot) return;
+    slot->paused = false;
+}
+
+bool imeslib::vfx::detail::isPaused(Fx fx) {
+    auto slot = find(fx);
+    return slot && slot->paused;
 }
 
 imeslib::vfx::Param imeslib::vfx::detail::param(Fx fx, std::string key) {
