@@ -67,7 +67,7 @@ namespace imeslib {
                     return false;
                 }
                 else {
-                    return u.type == GL_SAMPLER_2D;
+                    return u.type == GL_SAMPLER_2D && u.size == 1;
                 }
             },
             value
@@ -113,7 +113,9 @@ namespace imeslib {
             case GL_FLOAT_VEC4:
                 if (count == 1) return vfx::Value(std::array<float, 4>{});
                 return vfx::Value(std::vector<float>(count * 4));
-            case GL_SAMPLER_2D: return vfx::Value(vfx::Texture{Ref<CCTexture2D>{}});
+            case GL_SAMPLER_2D:
+                if (count == 1) return vfx::Value(vfx::Texture{Ref<CCTexture2D>{}});
+                return std::nullopt;
             default: return std::nullopt;
         }
     }
@@ -196,7 +198,10 @@ namespace imeslib {
         for (auto const& [key, value] : slot.params) {
             auto uniform = program.uniforms.find(key);
             if (uniform == program.uniforms.end()) warnOnce(slot, "unknown uniform", key);
-            else if (!upload(uniform->second, value)) warnOnce(slot, "type mismatch on", key);
+            else if (!upload(uniform->second, value)) {
+                warnOnce(slot, "type mismatch on", key);
+                zero(uniform->second);
+            }
             else if (std::holds_alternative<vfx::Texture>(value))
                 bindTexture(slot, program, key, uniform->second, unit);
         }

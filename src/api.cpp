@@ -19,7 +19,8 @@ namespace imeslib {
 
     static Slot* findOrWarn(vfx::Fx fx, char const* function) {
         auto slot = find(fx);
-        if (!slot && firstTime(function)) log::warn("{} called with an invalid fx", function);
+        if (!slot && firstTime(fmt::format("{} {} {}", function, fx.id, fx.gen)))
+            log::warn("{} called with an invalid fx #{} gen {}", function, fx.id, fx.gen);
         return slot;
     }
 

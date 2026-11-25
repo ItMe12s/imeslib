@@ -73,7 +73,7 @@ namespace imeslib {
 } // namespace imeslib
 
 // Startup
-$execute {
+$on_mod(Loaded) {
     for (auto mod : Loader::get()->getAllMods()) {
         if (mod->isLoaded()) imeslib::addShaders(mod);
     }
@@ -82,10 +82,6 @@ $execute {
             if (type == ModEventType::Loaded) imeslib::addShaders(mod);
         })
         .leak();
-}
-
-// Context hooks
-$on_mod(Loaded) {
     static Ref<imeslib::ContextObserver> observer = imeslib::ContextObserver::create();
     CCNotificationCenter::sharedNotificationCenter()->addObserver(
         observer,
@@ -95,6 +91,7 @@ $on_mod(Loaded) {
     );
 }
 
+// Context hooks
 class $modify(ContextManager, GameManager) {
     void reloadAllStep2() {
         if (m_switchModes) imeslib::dropGl(true);
