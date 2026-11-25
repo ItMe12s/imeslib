@@ -39,6 +39,9 @@ namespace imeslib {
         float fade = 0.f;
         bool paused = false;
         bool persist = false;
+        int priority = geode::Priority::Normal;
+        std::string after;
+        std::string before;
         std::optional<float> lifetime;
         uint32_t gen = 0;
         bool alive = false;

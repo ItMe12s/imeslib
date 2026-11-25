@@ -195,6 +195,26 @@ void imeslib::vfx::detail::setPersist(Fx fx, bool persist) {
     slot->persist = persist;
 }
 
+void imeslib::vfx::detail::setPriority(Fx fx, int priority) {
+    auto slot = findOrWarn(fx, "setPriority");
+    if (!slot) return;
+    slot->priority = priority;
+}
+
+void imeslib::vfx::detail::setPriorityAfter(Fx fx, std::string id) {
+    auto slot = findOrWarn(fx, "setPriorityAfter");
+    if (!slot) return;
+    slot->after = std::move(id);
+    slot->before.clear();
+}
+
+void imeslib::vfx::detail::setPriorityBefore(Fx fx, std::string id) {
+    auto slot = findOrWarn(fx, "setPriorityBefore");
+    if (!slot) return;
+    slot->before = std::move(id);
+    slot->after.clear();
+}
+
 imeslib::vfx::Param imeslib::vfx::detail::param(Fx fx, std::string key) {
     auto slot = findOrWarn(fx, "param");
     if (!slot) return {};

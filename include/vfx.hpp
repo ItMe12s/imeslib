@@ -2,6 +2,7 @@
 
 #include <Geode/loader/EventExport.hpp>
 #include <Geode/loader/Mod.hpp>
+#include <Geode/loader/Priority.hpp>
 #include <Geode/utils/cocos.hpp>
 #include <array>
 #include <concepts>
@@ -116,6 +117,9 @@ namespace imeslib::vfx {
         void resume() const;
         bool isPaused() const;
         void setPersist(bool persist = true) const;
+        void setPriority(int priority = geode::Priority::Normal) const;
+        void setPriorityAfter(std::string id) const;
+        void setPriorityBefore(std::string id) const;
         geode::ListenerHandle onState(geode::CopyableFunction<void(State)> callback) const;
         Param param(std::string key) const;
         void set(Params params) const;
@@ -172,6 +176,9 @@ namespace imeslib::vfx {
         GEODE_EVENT_EXPORT(void, resume, (Fx fx), (fx));
         GEODE_EVENT_EXPORT(bool, isPaused, (Fx fx), (fx));
         GEODE_EVENT_EXPORT(void, setPersist, (Fx fx, bool persist), (fx, persist));
+        GEODE_EVENT_EXPORT(void, setPriority, (Fx fx, int priority), (fx, priority));
+        GEODE_EVENT_EXPORT(void, setPriorityAfter, (Fx fx, std::string id), (fx, id));
+        GEODE_EVENT_EXPORT(void, setPriorityBefore, (Fx fx, std::string id), (fx, id));
         GEODE_EVENT_EXPORT(Param, param, (Fx fx, std::string key), (fx, key));
         GEODE_EVENT_EXPORT(void, setParam, (Param param, Value value), (param, value));
         GEODE_EVENT_EXPORT(Value, getParam, (Param param), (param));
@@ -230,6 +237,18 @@ namespace imeslib::vfx {
 
     inline void Fx::setPersist(bool persist) const {
         detail::setPersist(*this, persist);
+    }
+
+    inline void Fx::setPriority(int priority) const {
+        detail::setPriority(*this, priority);
+    }
+
+    inline void Fx::setPriorityAfter(std::string id) const {
+        detail::setPriorityAfter(*this, std::move(id));
+    }
+
+    inline void Fx::setPriorityBefore(std::string id) const {
+        detail::setPriorityBefore(*this, std::move(id));
     }
 
     inline geode::ListenerHandle Fx::onState(geode::CopyableFunction<void(State)> callback) const {

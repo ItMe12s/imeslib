@@ -58,9 +58,24 @@ namespace imeslib {
             if (slot.alive && slot.fade > 0.f && std::ranges::any_of(slot.targets, match))
                 found.push_back(&slot);
         }
-        std::ranges::sort(found, {}, &Slot::created);
+        auto effective = [&](Slot const* slot) {
+            auto priority = slot->priority;
+            for (auto other : found) {
+                if (other == slot) continue;
+                auto const& id = other->owner->getID();
+                if (id == slot->after) priority = std::max(priority, other->priority + 1);
+                if (id == slot->before) priority = std::min(priority, other->priority - 1);
+            }
+            return priority;
+        };
+        std::vector<std::pair<int, Slot const*>> ranked;
+        for (auto slot : found)
+            ranked.emplace_back(effective(slot), slot);
+        std::ranges::sort(ranked, {}, [](auto const& entry) {
+            return std::pair(entry.first, entry.second->created);
+        });
         std::vector<Pass> passes;
-        for (auto slot : found) {
+        for (auto slot : ranked | std::views::values) {
             auto shader = registry.find(slot->shader);
             if (shader != registry.end() && shader->second.program.name)
                 passes.push_back({&shader->second.program, slot});
