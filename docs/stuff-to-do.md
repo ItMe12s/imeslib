@@ -76,12 +76,12 @@ namespace imeslib::vfx {
 - [x] `sceneAt(uv)` samples `u_scene` un-premultiplied, use it over `texture2D(u_scene, uv)`
 - [x] `main()` mixes `u_input` and the effect output by the reserved `u_intensity`
 - [x] Middle steps of a multi-step fx run at full intensity
-- [ ] Multi-step fx mix the last step with the first step's input, check tester key 6
+- [x] Multi-step fx mix the last step with the first step's input, check tester key 6
 - [ ] GLSL ES 1.00 rules (`texture2D`, const loop bounds, no bit ops)
-- [x] Built-in uniforms `u_time`, `u_delta`, `u_resolution`, `u_texel`, `u_scene`, `u_input`
-- [ ] `u_prev` is this fx's output from the last frame on the same target
-- [ ] `u_prev` texture only allocated when the shader uses it
-- [ ] `#include "file.glsl"` with `#line` remap, ported from the vfxtest loader
+- [x] Built-in uniforms `u_time`, `u_delta`, `u_resolution`, `u_texel`, `u_scene`, `u_input`, `u_prev`
+- [x] `u_prev` is this fx's output from the last frame on the same target
+- [x] `u_prev` texture only allocated when the shader uses it
+- [x] `#include "file.glsl"` with `#line` remap, ported from the vfxtest loader
 - [ ] Stdlib `imeslib/hash`, `noise`, `sdf`, `color`, `easing`, all ES 1.00 safe
 - [ ] Vendor noise from stegu webgl-noise and sdf from Inigo Quilez, no lygia
 - [ ] Check both licenses, keep their headers in the files, credit in `about.md`
@@ -95,7 +95,7 @@ namespace imeslib::vfx {
 - [x] Shaders are public, any mod can create fx from `modid/name`
 - [x] Sources load through `CCFileUtils::fullPathForFilename`, texture packs can replace them
 - [x] Compile error -> `Err` with GL log, file and line
-- [ ] Over 16 vec4 fragment uniforms or 8 samplers (GLES2 minimums) -> `Err` everywhere
+- [x] Over 16 vec4 fragment uniforms or 8 samplers (GLES2 minimums) -> `Err` everywhere
 
 ## Capture
 
@@ -105,10 +105,10 @@ namespace imeslib::vfx {
 - [x] Read caller FBO and viewport at visit time, last fx writes straight back to them
 - [x] Capture FBO covers the whole caller framebuffer (viewport origin and size)
 - [x] Screen captures leave GD's viewport and scissor calls untouched
-- [ ] Re-set the viewport after nested `CCRenderTexture`s (GD's ShaderLayer)
+- [x] Re-set the viewport after nested `CCRenderTexture`s (GD's ShaderLayer)
 - [x] Skip a target's capture when it has no shown fx
-- [ ] `Game` captures `GJBaseGameLayer`, PlayLayer and editor incl. playtest
-- [ ] `Game` captures after GD's shader triggers
+- [x] `Game` captures `GJBaseGameLayer`, PlayLayer and editor incl. playtest
+- [x] `Game` captures after GD's shader triggers
 - [x] `Game` captures clear to opaque black like GD's default framebuffer
 - [x] HUD is the game layer's children above z 2 (UILayer, `EditorUI`, progress bar, labels)
 - [x] `Game{.hud = false}` hides the HUD during the capture
@@ -173,8 +173,8 @@ namespace imeslib::vfx {
 - [x] Shared programs don't leak values between fx
 - [x] `File` textures load through `CCTextureCache`, `Frame` through `CCSpriteFrameCache`
 - [x] Texture params set `<key>_rect` when declared, y-up uv rect of the image or atlas frame
-- [x] Texture params bind on units 1 to 5, rotated frames log once
-- [x] Unit 0 is the scene, 6 the fx input, 7 a clear texture
+- [x] Texture params bind on units 1 to 5, 2 to 5 when the shader uses `u_prev`, rotated frames log once
+- [x] Unit 0 is the scene, 1 `u_prev` when used, 6 the fx input, 7 a clear texture
 - [x] `param.tween(to, info)` with Roblox `TweenInfo`
 - [x] `TweenInfo` has time, style, direction, repeat, reverses and delay
 - [x] Fx clock steps tweens, no cocos actions, so tweens follow pause and time warp
