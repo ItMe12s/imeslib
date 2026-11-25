@@ -23,6 +23,13 @@ namespace imeslib {
         std::array<float, 4> rect = {};
     };
 
+    struct Tween {
+        vfx::Value from;
+        vfx::Value to;
+        vfx::TweenInfo info;
+        float elapsed = 0.f;
+    };
+
     struct Slot {
         std::string shader;
         geode::Mod* owner = nullptr;
@@ -35,6 +42,7 @@ namespace imeslib {
         float time = 0.f;
         float delta = 0.f;
         std::map<std::string, Sampler, std::less<>> textures;
+        std::map<uint32_t, Tween> tweens;
     };
 
     // Registry
@@ -56,4 +64,8 @@ namespace imeslib {
     std::optional<vfx::Value> defaultValue(Uniform const& u);
     void resolveTextures(Slot& slot);
     void uploadParams(Slot const& slot, Program const& program);
+
+    // Tweens
+    void startTween(Slot& slot, uint32_t index, vfx::Value to, vfx::TweenInfo info);
+    void stepTweens(Slot& slot);
 } // namespace imeslib

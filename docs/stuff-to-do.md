@@ -27,7 +27,11 @@ namespace imeslib::vfx {
     struct Node { WeakRef<CCNode> node; float padding = 0.f; };
     struct Hud {};
     using Target = std::variant<Game, Scene, Node, Hud>;
-    struct Fade { float time = 0.f; EasingType easing = EasingType::None; };
+    enum class EasingStyle { Linear, Sine, Back, Quad, Quart, Quint, Bounce, Elastic, Exponential, Circular, Cubic };
+    enum class EasingDirection { In, Out, InOut };
+    struct TweenInfo { float time = 1.f; EasingStyle style = EasingStyle::Quad;
+                       EasingDirection direction = EasingDirection::Out;
+                       int repeatCount = 0; bool reverses = false; float delay = 0.f; };
     struct Filter { bool self = false; bool others = false; std::vector<std::string> mods, shaders; };
     enum class State { Shown, Hidden, Paused, Resumed, Suppressed, Released, Destroyed };
 }
@@ -115,7 +119,7 @@ namespace imeslib::vfx {
 - [ ] Fx on one target chain by priority, each reads the previous output
 - [ ] `fx.setPriority(Priority::VeryLate)` with `geode::Priority` values, default `Normal`, lower runs first, equal runs in creation order
 - [ ] `fx.setPriorityAfter("mod.id")` / `fx.setPriorityBefore("mod.id")` orders against all fx of that mod on the same target, no-op when the mod is absent
-- [ ] `fx.show(fade)` / `fx.hide(fade)`
+- [ ] `fx.show(fade)` / `fx.hide(fade)` fade in and out
 - [ ] `fx.pause()` / `fx.resume()` freeze and unfreeze its clock and tweens
 - [ ] `fx.setPersist(true)` keeps the fx alive when its targets die
 - [x] `fx.destroy()`
@@ -137,10 +141,13 @@ namespace imeslib::vfx {
 - [x] `File` textures load through `CCTextureCache`, `Frame` through `CCSpriteFrameCache`
 - [x] Texture params set `<key>_rect` when declared, y-up uv rect of the image or atlas frame
 - [x] Texture params bind on units 1 to 7, unit 0 is the scene, rotated frames log once
-- [ ] `param.tween(to, time, easing)` runs a cocos `CCActionTween` on an imeslib node that overrides `updateTweenAction(float, const char*)`
-- [ ] imeslib steps each fx's actions with the fx clock, not the global action manager, so tweens follow pause and time warp
-- [ ] New tween on a param replaces the old one, vec and color tween per component
-- [ ] Easing through `GameToolbox::getEasedValue` at rate 2, GD's trigger default
+- [x] `param.tween(to, info)` with Roblox `TweenInfo` (time, style, direction, repeat, reverses, delay)
+- [x] Fx clock steps tweens, no cocos actions, so tweens follow pause and time warp
+- [x] New tween on a param replaces the old one, vec and color tween per component
+- [x] Direct `param = value` or `fx.set` cancels that param's tween
+- [x] Own easing for every Roblox `EasingStyle` and `EasingDirection`
+- [x] Curves match `TweenService:GetValue` to 5 decimals, delay and repeat timing match live tweens
+- [x] `fx.show(fade)` / `fx.hide(fade)` take a `TweenInfo`, default instant
 
 ## Lifetime
 

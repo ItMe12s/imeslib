@@ -23,6 +23,7 @@ namespace imeslib {
                 if (!slot.alive) continue;
                 slot.delta = delta;
                 slot.time += delta;
+                stepTweens(slot);
             }
         }
     };

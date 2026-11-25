@@ -1,6 +1,5 @@
 #pragma once
 
-#include <Geode/Enums.hpp>
 #include <Geode/loader/EventExport.hpp>
 #include <Geode/loader/Mod.hpp>
 #include <Geode/utils/cocos.hpp>
@@ -47,9 +46,33 @@ namespace imeslib::vfx {
     using Target = std::variant<Game, Scene, Node, Hud>;
 
     // Options
-    struct Fade {
-        float time = 0.f;
-        EasingType easing = EasingType::None;
+    enum class EasingStyle {
+        Linear,
+        Sine,
+        Back,
+        Quad,
+        Quart,
+        Quint,
+        Bounce,
+        Elastic,
+        Exponential,
+        Circular,
+        Cubic
+    };
+
+    enum class EasingDirection {
+        In,
+        Out,
+        InOut
+    };
+
+    struct TweenInfo {
+        float time = 1.f;
+        EasingStyle style = EasingStyle::Quad;
+        EasingDirection direction = EasingDirection::Out;
+        int repeatCount = 0;
+        bool reverses = false;
+        float delay = 0.f;
     };
 
     struct Filter {
@@ -82,8 +105,8 @@ namespace imeslib::vfx {
         bool isValid() const;
         void addTarget(Target target) const;
         void removeTarget(Target target) const;
-        void show(Fade fade = {}) const;
-        void hide(Fade fade = {}) const;
+        void show(TweenInfo fade = {.time = 0.f}) const;
+        void hide(TweenInfo fade = {.time = 0.f}) const;
         bool isShown() const;
         Param param(std::string key) const;
         void set(Params params) const;
@@ -98,6 +121,13 @@ namespace imeslib::vfx {
         template <std::same_as<double> T>
         Param const& operator=(T value) const {
             return *this = Value(static_cast<float>(value));
+        }
+
+        void tween(Value to, TweenInfo info = {}) const;
+
+        template <std::same_as<double> T>
+        void tween(T to, TweenInfo info = {}) const {
+            tween(Value(static_cast<float>(to)), info);
         }
 
         operator Value() const;
@@ -117,12 +147,13 @@ namespace imeslib::vfx {
         GEODE_EVENT_EXPORT(bool, isValid, (Fx fx), (fx));
         GEODE_EVENT_EXPORT(void, addTarget, (Fx fx, Target target), (fx, target));
         GEODE_EVENT_EXPORT(void, removeTarget, (Fx fx, Target target), (fx, target));
-        GEODE_EVENT_EXPORT(void, show, (Fx fx, Fade fade), (fx, fade));
-        GEODE_EVENT_EXPORT(void, hide, (Fx fx, Fade fade), (fx, fade));
+        GEODE_EVENT_EXPORT(void, show, (Fx fx, TweenInfo fade), (fx, fade));
+        GEODE_EVENT_EXPORT(void, hide, (Fx fx, TweenInfo fade), (fx, fade));
         GEODE_EVENT_EXPORT(bool, isShown, (Fx fx), (fx));
         GEODE_EVENT_EXPORT(Param, param, (Fx fx, std::string key), (fx, key));
         GEODE_EVENT_EXPORT(void, setParam, (Param param, Value value), (param, value));
         GEODE_EVENT_EXPORT(Value, getParam, (Param param), (param));
+        GEODE_EVENT_EXPORT(void, tween, (Param param, Value to, TweenInfo info), (param, to, info));
         GEODE_EVENT_EXPORT(void, set, (Fx fx, Params params), (fx, params));
         GEODE_EVENT_EXPORT(
             geode::Result<>, load, (geode::Mod * caller, std::string name, File file),
@@ -151,11 +182,11 @@ namespace imeslib::vfx {
         detail::removeTarget(*this, std::move(target));
     }
 
-    inline void Fx::show(Fade fade) const {
+    inline void Fx::show(TweenInfo fade) const {
         detail::show(*this, fade);
     }
 
-    inline void Fx::hide(Fade fade) const {
+    inline void Fx::hide(TweenInfo fade) const {
         detail::hide(*this, fade);
     }
 
@@ -174,6 +205,10 @@ namespace imeslib::vfx {
     inline Param const& Param::operator=(Value value) const {
         detail::setParam(*this, std::move(value));
         return *this;
+    }
+
+    inline void Param::tween(Value to, TweenInfo info) const {
+        detail::tween(*this, std::move(to), info);
     }
 
     inline Param::operator Value() const {

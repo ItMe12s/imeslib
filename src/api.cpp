@@ -195,11 +195,11 @@ void imeslib::vfx::detail::removeTarget(Fx fx, Target target) {
     imeslib::refreshCapture();
 }
 
-void imeslib::vfx::detail::show(Fx fx, Fade) {
+void imeslib::vfx::detail::show(Fx fx, TweenInfo) {
     setShown(fx, true, "show");
 }
 
-void imeslib::vfx::detail::hide(Fx fx, Fade) {
+void imeslib::vfx::detail::hide(Fx fx, TweenInfo) {
     setShown(fx, false, "hide");
 }
 
@@ -234,6 +234,7 @@ imeslib::vfx::Param imeslib::vfx::detail::param(Fx fx, std::string key) {
 void imeslib::vfx::detail::setParam(Param param, Value value) {
     auto slot = findOrWarn(param.fx, "setParam");
     if (!slot || param.index == 0 || param.index > slot->params.size()) return;
+    slot->tweens.erase(param.index);
     auto& current = slot->params[param.index - 1].second;
     auto texture = std::holds_alternative<Texture>(current) || std::holds_alternative<Texture>(value);
     current = std::move(value);
@@ -246,12 +247,21 @@ imeslib::vfx::Value imeslib::vfx::detail::getParam(Param param) {
     return slot->params[param.index - 1].second;
 }
 
+void imeslib::vfx::detail::tween(Param param, Value to, TweenInfo info) {
+    auto slot = findOrWarn(param.fx, "tween");
+    if (!slot || param.index == 0 || param.index > slot->params.size()) return;
+    imeslib::startTween(*slot, param.index, std::move(to), info);
+}
+
 void imeslib::vfx::detail::set(Fx fx, Params params) {
     auto slot = findOrWarn(fx, "set");
     if (!slot) return;
     for (auto& [key, value] : params) {
         auto existing = std::ranges::find(slot->params, key, &vfx::Params::value_type::first);
-        if (existing != slot->params.end()) existing->second = std::move(value);
+        if (existing != slot->params.end()) {
+            slot->tweens.erase(static_cast<uint32_t>(existing - slot->params.begin() + 1));
+            existing->second = std::move(value);
+        }
         else slot->params.emplace_back(std::move(key), std::move(value));
     }
     imeslib::resolveTextures(*slot);
