@@ -61,6 +61,28 @@ namespace imeslib {
         return Err("unknown type {}", type);
     }
 
+    static std::string_view typeName(Uniform const& u) {
+        auto one = u.size == 1;
+        switch (u.type) {
+            case GL_BOOL: return one ? "bool" : "";
+            case GL_INT: return one ? "int" : "";
+            case GL_FLOAT: return one ? "float" : "floats";
+            case GL_FLOAT_VEC2: return one ? "vec2" : "floats";
+            case GL_FLOAT_VEC3: return one ? "vec3" : "floats";
+            case GL_FLOAT_VEC4: return one ? "vec4" : "floats";
+            case GL_SAMPLER_2D: return one ? "texture" : "";
+            default: return "";
+        }
+    }
+
+    Result<vfx::Value> parseParam(Uniform const& u, matjson::Value const& json) {
+        auto type = std::string(typeName(u));
+        if (type.empty()) return Err("unsupported uniform type");
+        GEODE_UNWRAP_INTO(auto value, parseDefault(type, json));
+        if (!fits(u, value)) return Err("type {} does not match the uniform", type);
+        return Ok(std::move(value));
+    }
+
     static Result<vfx::ParamInfo> readEntry(
         std::string const& name, matjson::Value const& entry, Program const& program
     ) {

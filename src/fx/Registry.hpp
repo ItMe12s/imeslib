@@ -16,6 +16,14 @@ namespace imeslib {
     struct Shader {
         std::string file;
         Program program;
+        bool graph = false;
+    };
+
+    struct PassInfo {
+        std::string name;
+        float scale = 1.f;
+        std::vector<std::pair<std::string, size_t>> inputs;
+        GLenum filter = GL_LINEAR;
     };
 
     struct Sampler {
@@ -39,6 +47,7 @@ namespace imeslib {
     struct Slot {
         std::vector<std::string> steps;
         std::vector<Program const*> programs;
+        std::vector<PassInfo> passes;
         geode::Mod* owner = nullptr;
         vfx::Params params;
         std::vector<vfx::Target> targets;

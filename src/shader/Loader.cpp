@@ -87,14 +87,30 @@ namespace imeslib {
         return Ok(std::move(program));
     }
 
+    Result<Program const*> compiled(std::string const& name) {
+        auto entry = registry.find(name);
+        if (entry == registry.end()) return Err("unknown shader {}", name);
+        auto& shader = entry->second;
+        if (!shader.program.name) {
+            GEODE_UNWRAP_INTO(shader.program, compileFile(shader.file, name));
+        }
+        return Ok(&shader.program);
+    }
+
     static void addShaders(Mod* mod) {
         if (!mod->depends(Mod::get()->getID())) return;
         auto files = file::readDirectory(mod->getResourcesDir());
         if (!files) return;
         for (auto const& path : *files) {
-            if (path.extension() != "glsl") continue;
-            auto name = fmt::format("{}/{}", mod->getID(), *path.stem());
-            registry.try_emplace(name, Shader{name + ".glsl"});
+            auto stem = std::string(path.stem().value_or(""));
+            auto graph = path.extension() == "json" && stem.ends_with(".fx");
+            if (!graph && path.extension() != "glsl") continue;
+            if (graph) stem.resize(stem.size() - 3);
+            auto name = fmt::format("{}/{}", mod->getID(), stem);
+            auto file = name + (graph ? ".fx.json" : ".glsl");
+            auto [entry, added] = registry.try_emplace(name, Shader{file, {}, graph});
+            if (!added && entry->second.file != file)
+                log::warn("{} is already {}, ignoring {}", name, entry->second.file, file);
         }
     }
 } // namespace imeslib

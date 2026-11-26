@@ -10,9 +10,12 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <deque>
 #include <limits>
+#include <map>
 #include <optional>
 #include <ranges>
+#include <set>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -36,10 +39,20 @@ namespace imeslib {
         unsigned frame = 0;
     };
 
+    struct Pooled {
+        RenderTarget target;
+        GLsizei w = 0;
+        GLsizei h = 0;
+        unsigned frame = 0;
+        bool busy = false;
+    };
+
+    using PrevKey = std::pair<size_t, size_t>;
+
     struct Capture {
         RenderTarget target;
-        std::array<RenderTarget, 2> pings;
-        std::unordered_map<size_t, Prev> prevs;
+        std::deque<Pooled> pool;
+        std::map<PrevKey, Prev> prevs;
         RenderTarget output;
         GLuint view = 0;
         unsigned viewFrame = 0;
@@ -89,6 +102,9 @@ namespace imeslib {
         uint32_t gen;
         size_t step;
         bool last;
+        size_t first;
+        float scale;
+        GLenum filter;
 
         Slot const& slot() const {
             return slots[index];
@@ -150,6 +166,9 @@ namespace imeslib {
                     slot->gen,
                     step,
                     step + 1 == slot->steps.size(),
+                    start,
+                    slot->passes[step].scale,
+                    slot->passes[step].filter,
                 });
             }
         }
@@ -185,9 +204,27 @@ namespace imeslib {
         glDisable(GL_BLEND);
     }
 
+    struct Out {
+        RenderTarget* target = nullptr;
+        Pooled* pooled = nullptr;
+        GLenum filter = GL_LINEAR;
+    };
+
+    static std::array<GLsizei, 2> passSize(Pass const& pass, GLsizei w, GLsizei h) {
+        auto scaled = [&](GLsizei n) {
+            return std::max(1, static_cast<GLsizei>(std::ceil(static_cast<float>(n) * pass.scale)));
+        };
+        return {scaled(w), scaled(h)};
+    }
+
+    static void bindOut(GLint unit, Out const& out) {
+        ccGLBindTexture2DN(unit, out.target->texture());
+        out.target->setFilter(out.filter, unit);
+    }
+
     static void drawPass(
-        Pass const& pass, GLuint source, GLuint input, GLuint prev, GLsizei w, GLsizei h,
-        bool transparent
+        Pass const& pass, std::vector<Out> const& outs, Out const& source, Out const& input,
+        Out const& prev, GLsizei w, GLsizei h, bool transparent
     ) {
         static Slot const dead;
         auto live = pass.live();
@@ -195,16 +232,29 @@ namespace imeslib {
         auto program = pass.program->name;
         auto const& builtins = pass.program->builtins;
         ccGLUseProgram(program);
-        uploadParams(slot, *pass.program, pass.step);
+        auto unit = uploadParams(slot, *pass.program, pass.step);
         glUniform1i(builtins.scene, 0);
-        if (input == source) glUniform1i(builtins.input, 0);
+        if (input.target == source.target) glUniform1i(builtins.input, 0);
         else {
-            ccGLBindTexture2DN(inputUnit, input);
+            bindOut(inputUnit, input);
             glUniform1i(builtins.input, inputUnit);
         }
         if (builtins.prev != -1) {
-            if (prev) ccGLBindTexture2DN(prevUnit, prev);
-            glUniform1i(builtins.prev, prev ? prevUnit : clearUnit);
+            if (prev.target) bindOut(prevUnit, prev);
+            glUniform1i(builtins.prev, prev.target ? prevUnit : clearUnit);
+        }
+        if (live) {
+            for (auto const& [name, step] : slot.passes[pass.step].inputs) {
+                auto uniform = pass.program->uniforms.find(name);
+                if (uniform == pass.program->uniforms.end()) continue;
+                if (unit >= inputUnit) {
+                    warnOnce(slot, "no texture unit for", name);
+                    glUniform1i(uniform->second.location, clearUnit);
+                    continue;
+                }
+                bindOut(unit, outs[pass.first + step]);
+                glUniform1i(uniform->second.location, unit++);
+            }
         }
         glUniform2f(builtins.resolution, static_cast<float>(w), static_cast<float>(h));
         glUniform2f(builtins.texel, 1.f / static_cast<float>(w), 1.f / static_cast<float>(h));
@@ -212,7 +262,7 @@ namespace imeslib {
         glUniform1f(builtins.delta, slot.delta);
         glUniform1i(builtins.transparent, transparent);
         glUniform1f(builtins.intensity, !live ? 0.f : pass.last ? slot.fade : 1.f);
-        ccGLBindTexture2DN(0, source);
+        bindOut(0, source);
         drawQuad();
     }
 
@@ -249,25 +299,35 @@ namespace imeslib {
     static void preparePrevs(
         Capture& state, std::vector<Pass> const& chain, GLsizei w, GLsizei h, unsigned now
     ) {
-        std::unordered_set<size_t> used;
+        std::set<PrevKey> used;
         for (auto const& pass : chain) {
-            if (pass.program->builtins.prev == -1 || !pass.live() || !used.insert(pass.index).second)
+            auto key = PrevKey{pass.index, pass.step};
+            if (pass.program->builtins.prev == -1 || !pass.live() || !used.insert(key).second)
                 continue;
-            auto& prev = state.prevs[pass.index];
-            auto stale =
-                prev.gen != pass.gen || now - prev.frame > 1 || prev.size != std::array{w, h};
+            auto size = passSize(pass, w, h);
+            auto& prev = state.prevs[key];
+            auto stale = prev.gen != pass.gen || now - prev.frame > 1 || prev.size != size;
             prev.gen = pass.gen;
             prev.frame = now;
-            prev.size = {w, h};
+            prev.size = size;
             if (!stale) continue;
             for (auto& target : prev.targets) {
-                if (!target.resize(w, h)) break;
+                if (!target.resize(size[0], size[1])) break;
                 target.bind();
                 target.clear({0.f, 0.f, 0.f, 0.f});
             }
         }
-        dropPrevs(state, [&](size_t index, Prev const&) {
-            return !used.contains(index);
+        dropPrevs(state, [&](PrevKey const& key, Prev const&) {
+            return !used.contains(key);
+        });
+    }
+
+    // Pool
+    static void trimPool(Capture& state, unsigned now) {
+        std::erase_if(state.pool, [&](Pooled& entry) {
+            if (now - entry.frame <= 1) return false;
+            entry.target.release();
+            return true;
         });
     }
 
@@ -277,7 +337,11 @@ namespace imeslib {
         auto&& visit, bool keep = false
     ) {
         keep = keep && copyReady();
-        if (state.capturing || (chain.empty() && !keep)) return visit();
+        if (state.capturing) return visit();
+        if (chain.empty() && !keep) {
+            if (!state.pool.empty()) trimPool(state, CCDirector::get()->getTotalFrames());
+            return visit();
+        }
 
         GlGuard guard;
         GLint stencilRef = 0;
@@ -349,65 +413,98 @@ namespace imeslib {
         };
         if (chain.empty()) {
             setDrawState();
+            trimPool(state, now);
             return publish(state.target);
         }
 
-        bool pingReady = true;
-        if (chain.size() > 1) pingReady = state.pings[0].resize(w, h);
-        auto passes = chain | std::views::take(chain.size() - 1);
-        if (pingReady && std::ranges::any_of(passes, [](Pass const& pass) {
-                return pass.step > 0;
-            }))
-            pingReady = state.pings[1].resize(w, h);
         preparePrevs(state, chain, w, h, now);
+        trimPool(state, now);
+        for (auto& entry : state.pool)
+            entry.busy = false;
         if (keep) keep = state.output.resize(w, h);
         if (!keep) state.view = 0;
-        auto count = pingReady ? chain.size() : 1;
         auto prevOf = [&](Pass const& pass) -> Prev* {
-            auto entry = state.prevs.find(pass.index);
+            auto entry = state.prevs.find({pass.index, pass.step});
             if (entry == state.prevs.end()) return nullptr;
             auto& targets = entry->second.targets;
             return targets[0].texture() && targets[1].texture() ? &entry->second : nullptr;
         };
-        auto prevRead = [&](Pass const& pass) {
+        auto prevOut = [&](Pass const& pass, unsigned frame) {
             auto prev = prevOf(pass);
-            return prev ? prev->targets[(now + 1) % 2].texture() : 0;
+            return prev ? Out{&prev->targets[frame % 2], nullptr, pass.filter} : Out{};
         };
-        auto prevWrite = [&](Pass const& pass) -> RenderTarget* {
-            auto prev = pass.last ? prevOf(pass) : nullptr;
-            return prev ? &prev->targets[now % 2] : nullptr;
+
+        static std::vector<size_t> lastRead;
+        static std::vector<Out> outs;
+        auto count = chain.size();
+        lastRead.assign(count, 0);
+        outs.assign(count, Out{});
+        for (size_t i = 0; i < count; i++) {
+            auto const& pass = chain[i];
+            if (i > 0) lastRead[i - 1] = i;
+            if (pass.first > 0) lastRead[pass.first - 1] = i;
+            if (!pass.live()) continue;
+            for (auto const& input : pass.slot().passes[pass.step].inputs)
+                lastRead[pass.first + input.second] = i;
+        }
+        Out base{&state.target};
+        auto before = [&](size_t index) -> Out const& {
+            return index > 0 ? outs[index - 1] : base;
+        };
+        auto pick = [&](std::array<GLsizei, 2> size) -> Pooled* {
+            auto free = std::ranges::find_if(state.pool, [&](Pooled const& entry) {
+                return !entry.busy && entry.w == size[0] && entry.h == size[1];
+            });
+            auto entry = free == state.pool.end() ?
+                &state.pool.emplace_back(Pooled{.w = size[0], .h = size[1]}) :
+                &*free;
+            entry->frame = now;
+            if (!entry->target.resize(size[0], size[1])) return nullptr;
+            entry->busy = true;
+            return entry;
         };
 
         setDrawState();
-        std::array<RenderTarget*, 3> targets = {&state.target, &state.pings[0], &state.pings[1]};
-        auto source = targets[0];
-        auto input = source;
-        for (auto const& pass : chain | std::views::take(count - 1)) {
-            if (pass.step == 0) input = source;
-            auto dest = prevWrite(pass);
-            if (!dest) {
-                dest = *std::ranges::find_if(targets, [&](auto target) {
-                    return target != source && target != input;
-                });
+        auto tail = count - 1;
+        for (size_t i = 0; i < tail; i++) {
+            auto const& pass = chain[i];
+            auto size = passSize(pass, w, h);
+            auto dest = prevOut(pass, now);
+            if (!dest.target) {
+                auto pooled = pick(size);
+                if (!pooled) {
+                    tail = i;
+                    break;
+                }
+                dest = {&pooled->target, pooled, pass.filter};
             }
-            dest->bind();
-            drawPass(pass, source->texture(), input->texture(), prevRead(pass), w, h, transparent);
-            source = dest;
+            dest.target->bind();
+            drawPass(
+                pass, outs, before(i), before(pass.first), prevOut(pass, now + 1), size[0], size[1], transparent
+            );
+            outs[i] = dest;
+            for (size_t k = 0; k <= i; k++) {
+                if (lastRead[k] == i && outs[k].pooled) outs[k].pooled->busy = false;
+            }
         }
-        auto const& last = chain[count - 1];
-        if (last.step == 0) input = source;
-        if (auto dest = prevWrite(last)) {
-            dest->bind();
-            drawPass(last, source->texture(), input->texture(), prevRead(last), w, h, transparent);
-            if (copyReady()) return publish(*dest);
+        auto const& last = chain[tail];
+        auto drawLast = [&] {
+            drawPass(
+                last, outs, before(tail), before(last.first), prevOut(last, now + 1), w, h, transparent
+            );
+        };
+        if (auto dest = prevOut(last, now); dest.target) {
+            dest.target->bind();
+            drawLast();
+            if (copyReady()) return publish(*dest.target);
         }
         if (keep) {
             state.output.bind();
-            drawPass(last, source->texture(), input->texture(), prevRead(last), w, h, transparent);
+            drawLast();
             return publish(state.output);
         }
         toCaller();
-        drawPass(last, source->texture(), input->texture(), prevRead(last), w, h, transparent);
+        drawLast();
         drawing = nullptr;
     }
 
@@ -488,10 +585,13 @@ namespace imeslib {
     }
 
     static void releaseState(Capture& state, bool deleteNames) {
-        for (auto target : {&state.target, &state.pings[0], &state.pings[1], &state.output})
+        for (auto target : {&state.target, &state.output})
             deleteNames ? target->release() : target->forget();
+        for (auto& entry : state.pool)
+            deleteNames ? entry.target.release() : entry.target.forget();
+        state.pool.clear();
         if (deleteNames)
-            dropPrevs(state, [](size_t, Prev const&) {
+            dropPrevs(state, [](PrevKey const&, Prev const&) {
                 return true;
             });
         state.prevs.clear();
@@ -519,9 +619,9 @@ namespace imeslib {
             });
             for (auto node : live)
                 nodeCaptures.try_emplace(node);
-            auto hidden = [](size_t index, Prev const& prev) {
-                if (index >= slots.size()) return true;
-                auto const& slot = slots[index];
+            auto hidden = [](PrevKey const& key, Prev const& prev) {
+                if (key.first >= slots.size()) return true;
+                auto const& slot = slots[key.first];
                 return !slot.alive || slot.gen != prev.gen || !(slot.shown || slot.fade > 0.f);
             };
             for (auto state : {&sceneCapture, &worldCapture, &hudCapture, &gameCapture})

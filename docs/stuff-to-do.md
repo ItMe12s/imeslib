@@ -65,7 +65,7 @@ namespace imeslib::vfx {
 - [x] Color targets are unsized `GL_RGBA` / `GL_UNSIGNED_BYTE` textures
 - [x] Stencil is packed `GL_DEPTH24_STENCIL8` when the FBO accepts it, else `GL_STENCIL_INDEX8`
 - [x] Realloc targets only on size change
-- [x] One capture texture per target, two ping textures per target for multi-pass chains
+- [x] One capture texture per target, multi-pass chains draw into a per-target pool matched by size
 - [x] Clears run with scissor off and write masks forced on, then restore
 - [x] Failed program or target logs once and the fx is skipped, never retried per frame
 - [x] No blit, `glCopyTex*`, VAOs or sized color formats (GLES2)
@@ -81,7 +81,7 @@ namespace imeslib::vfx {
 - [x] Multi-step fx mix the last step with the first step's input, check tester key 6
 - [ ] GLSL ES 1.00 rules (`texture2D`, const loop bounds, bit ops go through `imes.imeslib/bits.glsl`)
 - [x] Built-in uniforms `u_time`, `u_delta`, `u_resolution`, `u_texel`, `u_scene`, `u_input`, `u_prev`
-- [x] `u_prev` is this fx's output from the last frame on the same target
+- [x] `u_prev` is this pass's output from the last frame on the same target
 - [x] `u_prev` texture only allocated when the shader uses it
 - [x] `#include "file.glsl"` with `#line` remap, ported from the vfxtest loader
 - [x] Stdlib `imes.imeslib/hash.glsl`, `noise`, `sdf`, `color`, `easing`, `bits`, all ES 1.00 safe
@@ -186,6 +186,7 @@ namespace imeslib::vfx {
 - [x] Texture params set `<key>_rect` when declared, y-up uv rect of the image or atlas frame
 - [x] Texture params bind on units 1 to 5, 2 to 5 when the shader uses `u_prev`, rotated frames log once
 - [x] Unit 0 is the scene, 1 `u_prev` when used, 6 the fx input, 7 a clear texture
+- [x] A caller-built `CCTexture2D` (`initWithData`, `setAliasTexParameters()`) as a `Ref<CCTexture2D>` param works as a data texture, set it again after `TexturesLoaded`
 - [x] `param.tween(to, info)` with Roblox `TweenInfo`
 - [x] `TweenInfo` has time, style, direction, repeat, reverses and delay
 - [x] Fx clock steps tweens, no cocos actions, so tweens follow pause and time warp
@@ -214,6 +215,39 @@ namespace imeslib::vfx {
 - [x] `vec2[]` and `vec3[]` from `std::vector<float>`
 - [x] Context loss resets programs in place
 - [ ] Tester covers material fullscreen toggle
+
+## Pass graphs
+
+- [x] `<name>.fx.json` in a dependent mod's resources registers as `modid/<name>`
+- [x] A `.glsl` and a `.fx.json` with the same name: the first one found wins, the other logs a warning
+- [x] `vfx::load(name, file)` takes a `.fx.json` too
+- [x] Root `{"passes": [...]}`, unknown fields are an error
+- [x] Pass fields `name`, `shader`, `scale`, `inputs`, `params`, `filter`
+- [x] A `shader` without `/` is the graph's own mod
+- [x] Parsed at `create`, shaders from other mods resolve
+- [x] Bad graph -> `Err` with file, pass and reason
+- [x] Graphs can't be fx steps or passes, material shaders can't be passes
+- [x] `inputs` bind an earlier pass's output to an active `sampler2D` uniform
+- [x] `params` are typed by the uniform, same parser as the sidecar
+- [x] Defaults are sidecar, then graph `params`, then caller params
+- [x] Keys are plain with one pass, else `<pass name>.<key>`
+- [x] `vfx::info(graph)` returns the merged defaults with the same keys
+- [x] Setting a graph input uniform warns once and is ignored
+- [x] `scale` in (0, 1], the last pass is 1
+- [x] `u_resolution` and `u_texel` use the pass size
+- [x] Targets come from a per-capture pool matched by size
+- [x] An output returns to the pool after its last reader
+- [x] Pool entries unused for a frame are released
+- [x] A plain linear chain renders as before
+- [x] Input samplers bind after the texture params, no free unit warns once
+- [x] Any pass using `u_prev` gets its own prev targets at its own size
+- [x] `filter` is `linear` or `nearest`, set on the producer's texture before it is read
+- [x] Context loss releases or forgets the pool and every prev target
+- [x] Tester bloom graph, keys in the log are prefixed
+- [x] Tester pixelate nearest looks blocky, linear looks soft
+- [x] Tester pack16 is all green
+- [x] Tester feedback middle trails
+- [x] Tester graph errors logs one `Err` per file
 
 ## Lifetime
 
@@ -263,7 +297,7 @@ namespace imeslib::vfx {
 - [ ] Anchor to `GameObject` / `PlayerObject` with auto uniforms `u_anchor`, `u_zoom`
 - [ ] Music time mode
 - [ ] Blend modes
-- [ ] Pass graphs for bloom, blur and god rays
+- [ ] God rays graph (bloom and blur are in the tester)
 - [ ] Steps take an optional `input` (scene or an earlier step) and `scale`
 - [ ] Merge consecutive steps that only use their `scene` argument into one program
 - [ ] Built-in pack with bloom, blur, vignette, chromatic, grayscale and more

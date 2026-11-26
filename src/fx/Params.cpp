@@ -188,9 +188,9 @@ namespace imeslib {
         if (slot.steps.size() == 1) return std::pair{size_t{0}, key};
         auto dot = key.find('.');
         if (dot == std::string_view::npos) return std::nullopt;
-        auto index = numFromString<size_t>(key.substr(0, dot)).unwrapOr(slot.steps.size());
-        if (index >= slot.steps.size()) return std::nullopt;
-        return std::pair{index, key.substr(dot + 1)};
+        auto pass = std::ranges::find(slot.passes, key.substr(0, dot), &PassInfo::name);
+        if (pass == slot.passes.end()) return std::nullopt;
+        return std::pair{static_cast<size_t>(pass - slot.passes.begin()), key.substr(dot + 1)};
     }
 
     static void bindTexture(Slot const& slot, std::string const& key, Uniform const& u, GLint& unit) {
@@ -216,7 +216,7 @@ namespace imeslib {
     }
 
     // Bind
-    void uploadParams(Slot const& slot, Program const& program, size_t step) {
+    GLint uploadParams(Slot const& slot, Program const& program, size_t step) {
         GLint unit = program.builtins.prev == -1 ? prevUnit : prevUnit + 1;
         if (!program.material) bindClearTexture();
         static std::vector<std::tuple<std::string_view, std::string const*, vfx::Value const*>> own;
@@ -224,7 +224,14 @@ namespace imeslib {
         for (auto const& [key, value] : slot.params) {
             auto target = paramTarget(slot, key);
             if (!target) warnOnce(slot, "unknown uniform", key);
-            else if (target->first == step) own.emplace_back(target->second, &key, &value);
+            else if (target->first != step) continue;
+            else if (
+                std::ranges::contains(
+                    slot.passes[step].inputs, target->second, &std::pair<std::string, size_t>::first
+                )
+            )
+                warnOnce(slot, "graph input can't be set", key);
+            else own.emplace_back(target->second, &key, &value);
         }
         for (auto const& [name, uniform] : program.uniforms) {
             if (!std::ranges::contains(own, name, [](auto const& p) {
@@ -242,6 +249,7 @@ namespace imeslib {
             else if (std::holds_alternative<vfx::Texture>(*value))
                 bindTexture(slot, *key, uniform->second, unit);
         }
+        return unit;
     }
 } // namespace imeslib
 

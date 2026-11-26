@@ -134,6 +134,7 @@ namespace imeslib {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        m_filter = GL_LINEAR;
 
         glBindFramebuffer(GL_FRAMEBUFFER, m_framebuffer);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_texture, 0);
@@ -185,6 +186,15 @@ namespace imeslib {
         return m_texture;
     }
 
+    void RenderTarget::setFilter(GLenum filter, GLint unit) {
+        if (filter == m_filter) return;
+        m_filter = filter;
+        glActiveTexture(GL_TEXTURE0 + unit);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+        glActiveTexture(GL_TEXTURE0);
+    }
+
     void RenderTarget::release() {
         if (m_texture) ccGLDeleteTextureN(0, m_texture);
         if (m_framebuffer) glDeleteFramebuffers(1, &m_framebuffer);
@@ -195,6 +205,7 @@ namespace imeslib {
     void RenderTarget::forget() {
         m_texture = m_framebuffer = m_stencil = 0;
         m_width = m_height = 0;
+        m_filter = GL_LINEAR;
     }
 
     // Clear texture

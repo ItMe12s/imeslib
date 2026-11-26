@@ -4,6 +4,7 @@
 #include "fx/Registry.hpp"
 #include "fx/Tween.hpp"
 #include "render/Capture.hpp"
+#include "shader/Graph.hpp"
 #include "shader/Loader.hpp"
 #include "vfx.hpp"
 
@@ -70,16 +71,6 @@ namespace imeslib {
         if (changed) sendState(fx, shown ? vfx::State::Shown : vfx::State::Hidden);
     }
 
-    static Result<Program const*> compiled(std::string const& name) {
-        auto entry = registry.find(name);
-        if (entry == registry.end()) return Err("unknown shader {}", name);
-        auto& [filename, program] = entry->second;
-        if (!program.name) {
-            GEODE_UNWRAP_INTO(program, compileFile(filename, name));
-        }
-        return Ok(&program);
-    }
-
     static bool sameTarget(vfx::Target const& a, vfx::Target const& b) {
         if (a.index() != b.index()) return false;
         if (auto const* m = std::get_if<vfx::Material>(&a))
@@ -102,6 +93,13 @@ std::vector<std::string> imeslib::vfx::shaders() {
 }
 
 imeslib::vfx::ParamInfos imeslib::vfx::info(std::string shader) {
+    if (isGraph(shader)) {
+        auto graph = expandGraph(shader, registry.at(shader).file);
+        if (graph) return std::move(graph).unwrap().infos;
+        if (firstTime(fmt::format("info {}", shader)))
+            log::warn("info {}: {}", shader, graph.unwrapErr());
+        return {};
+    }
     auto program = compiled(shader);
     if (!program) {
         if (firstTime(fmt::format("info {}", shader)))
@@ -135,12 +133,25 @@ Result<imeslib::vfx::Fx> imeslib::vfx::detail::create(
     if (steps.empty()) return Err("fx needs at least one shader");
     Params defaults;
     std::vector<Program const*> programs;
-    for (size_t i = 0; i < steps.size(); i++) {
-        GEODE_UNWRAP_INTO(auto program, compiled(steps[i]));
-        programs.push_back(program);
-        for (auto const& info : program->defaults) {
-            auto key = steps.size() == 1 ? info.name : fmt::format("{}.{}", i, info.name);
-            defaults.emplace_back(std::move(key), info.value);
+    std::vector<PassInfo> passes;
+    if (std::ranges::any_of(steps, isGraph)) {
+        if (steps.size() != 1) return Err("graphs can't be fx steps");
+        GEODE_UNWRAP_INTO(auto graph, expandGraph(steps[0], registry.at(steps[0]).file));
+        steps = std::move(graph.steps);
+        programs = std::move(graph.programs);
+        passes = std::move(graph.passes);
+        for (auto& info : graph.infos)
+            defaults.emplace_back(std::move(info.name), std::move(info.value));
+    }
+    else {
+        for (size_t i = 0; i < steps.size(); i++) {
+            GEODE_UNWRAP_INTO(auto program, compiled(steps[i]));
+            programs.push_back(program);
+            passes.push_back({std::to_string(i)});
+            for (auto const& info : program->defaults) {
+                auto key = steps.size() == 1 ? info.name : fmt::format("{}.{}", i, info.name);
+                defaults.emplace_back(std::move(key), info.value);
+            }
         }
     }
 
@@ -158,6 +169,7 @@ Result<imeslib::vfx::Fx> imeslib::vfx::detail::create(
     *slot = {
         .steps = std::move(steps),
         .programs = std::move(programs),
+        .passes = std::move(passes),
         .owner = caller,
         .params = std::move(defaults),
         .gen = slot->gen,
@@ -346,10 +358,17 @@ void imeslib::vfx::detail::set(Fx fx, Params params) {
 Result<> imeslib::vfx::detail::load(Mod* caller, std::string name, File shader) {
     auto path = shader.path.string();
     auto key = fmt::format("{}/{}", caller->getID(), name);
-    GEODE_UNWRAP_INTO(auto program, compileFile(path, key));
+    auto graph = path.ends_with(".fx.json");
+    Program program;
+    if (graph) {
+        GEODE_UNWRAP(expandGraph(key, path));
+    }
+    else {
+        GEODE_UNWRAP_INTO(program, compileFile(path, key));
+    }
 
     auto& entry = registry[key];
     if (entry.program.name) ccGLDeleteProgram(entry.program.name);
-    entry = {path, std::move(program)};
+    entry = {path, std::move(program), graph};
     return Ok();
 }
