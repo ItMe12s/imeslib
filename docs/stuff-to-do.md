@@ -236,10 +236,7 @@ namespace imeslib::vfx {
 ## Release
 
 - [ ] `README.md` with credits (no `about.md`), `logo.png`, `support.md`
-- [ ] Changelog in index format, `issues` in mod.json
-- [ ] Modder docs with the shader format, targets and the no-calls-before-`ModsLoaded` rule
 - [ ] Short docs example per feature
-- [ ] Index checklist from the vault (`Index Publishing`, `Index Review Standards`)
 
 ## More features
 
