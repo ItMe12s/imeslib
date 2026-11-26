@@ -26,7 +26,8 @@ namespace imeslib::vfx {
     struct Scene {};
     struct Node { WeakRef<CCNode> node; float padding = 0.f; };
     struct Hud {};
-    using Target = std::variant<Game, Scene, Node, Hud>;
+    struct Material { WeakRef<CCNode> node; };
+    using Target = std::variant<Game, Scene, Node, Hud, Material>;
     enum class EasingStyle { Linear, Sine, Back, Quad, Quart, Quint, Bounce, Elastic, Exponential, Circular, Cubic };
     enum class EasingDirection { In, Out, InOut };
     struct TweenInfo { float time = 1.f; EasingStyle style = EasingStyle::Quad;
@@ -174,7 +175,7 @@ namespace imeslib::vfx {
 - [x] `fx.set(params)` batch
 - [x] Active uniforms recorded per program with location, type and size, built-ins skipped
 - [x] Type checked against the uniform from GL introspection, mismatch logs once
-- [x] `std::vector<float>` fills `float[N]` or `vec4[N]` uniforms
+- [x] `std::vector<float>` fills `float[N]`, `vec2[N]`, `vec3[N]` or `vec4[N]` uniforms
 - [x] Uniforms an fx has no param for reset to zero each draw
 - [x] Shared programs don't leak values between fx
 - [x] `File` textures load through `CCTextureCache`, `Frame` through `CCSpriteFrameCache`
@@ -194,6 +195,25 @@ namespace imeslib::vfx {
 - [x] Curves match `TweenService:GetValue` to 5 decimals
 - [x] Delay and repeat timing match live tweens
 - [x] `fx.show(fade)` / `fx.hide(fade)` take a `TweenInfo`, default instant
+
+## Material
+
+- [x] `vec4 material(color, uv, local)` with imeslib owning the vertex shader and `main()`
+- [x] Raw GL compile wrapped in a bare `CCGLProgram`, cocos aborts on compile errors
+- [x] One pooled program per fx
+- [x] Params upload in the fx clock and on set
+- [x] No texture params
+- [x] Builtins `u_time`, `u_delta` and `u_intensity`
+- [x] Only nodes on the stock `PositionTextureColor` program, batched sprites rejected
+- [x] One material per node, a second replaces the first and logs
+- [x] Restore only if the node still has our program
+- [x] Children draw normally
+- [x] `discard` ignores fade, return `vec4(0.0)` instead
+- [x] Wrong target kind logs once, `play` returns `Err`
+- [x] Material shaders can't be steps
+- [x] `vec2[]` and `vec3[]` from `std::vector<float>`
+- [x] Context loss resets programs in place
+- [ ] Tester covers material fullscreen toggle
 
 ## Lifetime
 

@@ -20,12 +20,21 @@ using namespace geode::prelude;
 namespace imeslib {
 
     // Upload
+    static GLint laneCount(GLenum type) {
+        switch (type) {
+            case GL_FLOAT: return 1;
+            case GL_FLOAT_VEC2: return 2;
+            case GL_FLOAT_VEC3: return 3;
+            case GL_FLOAT_VEC4: return 4;
+            default: return 0;
+        }
+    }
+
     bool fits(Uniform const& u, vfx::Value const& value) {
         return std::visit(
             [&](auto const& v) {
                 using T = std::decay_t<decltype(v)>;
-                if constexpr (std::is_same_v<T, std::vector<float>>)
-                    return u.type == GL_FLOAT || u.type == GL_FLOAT_VEC4;
+                if constexpr (std::is_same_v<T, std::vector<float>>) return laneCount(u.type) > 0;
                 GLenum type = GL_SAMPLER_2D;
                 if constexpr (std::is_same_v<T, bool>) type = GL_BOOL;
                 else if constexpr (std::is_same_v<T, int>) type = GL_INT;
@@ -39,6 +48,8 @@ namespace imeslib {
             value
         );
     }
+
+    static void zero(Uniform const& u);
 
     static bool upload(Uniform const& u, vfx::Value const& value) {
         if (!fits(u, value)) return false;
@@ -56,10 +67,14 @@ namespace imeslib {
                 else if constexpr (std::is_same_v<T, ccColor4F>)
                     glUniform4f(u.location, v.r, v.g, v.b, v.a);
                 else if constexpr (std::is_same_v<T, std::vector<float>>) {
-                    auto lanes = u.type == GL_FLOAT ? 1 : 4;
+                    auto lanes = laneCount(u.type);
                     auto count = std::min(u.size, static_cast<GLint>(v.size() / lanes));
-                    if (count > 0 && lanes == 1) glUniform1fv(u.location, count, v.data());
-                    else if (count > 0) glUniform4fv(u.location, count, v.data());
+                    if (count < u.size) zero(u);
+                    if (count <= 0) return;
+                    if (lanes == 1) glUniform1fv(u.location, count, v.data());
+                    else if (lanes == 2) glUniform2fv(u.location, count, v.data());
+                    else if (lanes == 3) glUniform3fv(u.location, count, v.data());
+                    else glUniform4fv(u.location, count, v.data());
                 }
             },
             value
@@ -103,8 +118,12 @@ namespace imeslib {
             case GL_FLOAT:
                 if (count == 1) return vfx::Value(0.f);
                 return vfx::Value(std::vector<float>(count));
-            case GL_FLOAT_VEC2: return vfx::Value(CCPoint{});
-            case GL_FLOAT_VEC3: return vfx::Value(std::array<float, 3>{});
+            case GL_FLOAT_VEC2:
+                if (count == 1) return vfx::Value(CCPoint{});
+                return vfx::Value(std::vector<float>(count * 2));
+            case GL_FLOAT_VEC3:
+                if (count == 1) return vfx::Value(std::array<float, 3>{});
+                return vfx::Value(std::vector<float>(count * 3));
             case GL_FLOAT_VEC4:
                 if (count == 1) return vfx::Value(std::array<float, 4>{});
                 return vfx::Value(std::vector<float>(count * 4));

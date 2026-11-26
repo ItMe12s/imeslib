@@ -1,3 +1,4 @@
+#include "fx/Material.hpp"
 #include "fx/Registry.hpp"
 #include "render/Capture.hpp"
 #include "render/Gl.hpp"
@@ -21,6 +22,7 @@ namespace imeslib {
             if (deleteNames && shader.program.name) ccGLDeleteProgram(shader.program.name);
             shader.program = {};
         }
+        dropMaterials(deleteNames);
     }
 
     static void rebuildGl() {
@@ -33,6 +35,7 @@ namespace imeslib {
             if (!program) log::error("{}", program.unwrapErr());
             shader.program = std::move(program).unwrapOr(Program{});
         }
+        rebuildMaterials();
     }
 
     class ContextObserver : public CCObject {

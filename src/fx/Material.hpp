@@ -12,4 +12,6 @@ namespace imeslib {
     void restoreMaterial(vfx::Fx fx, Slot const& slot, cocos2d::CCNode* node);
     void releaseMaterial(vfx::Fx fx, Slot& slot);
     void uploadMaterial(Slot const& slot);
+    void dropMaterials(bool deleteNames);
+    void rebuildMaterials();
 } // namespace imeslib

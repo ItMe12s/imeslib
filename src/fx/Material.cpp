@@ -108,13 +108,13 @@ namespace imeslib {
             if (auto material = std::get_if<vfx::Material>(&target))
                 restoreMaterial(fx, slot, material->node.lock().data());
         }
-        pool[slot.steps[0]].push_back(std::move(*slot.material));
+        if (slot.material->program.name) pool[slot.steps[0]].push_back(std::move(*slot.material));
         slot.material.reset();
     }
 
     // Upload
     void uploadMaterial(Slot const& slot) {
-        if (!slot.material) return;
+        if (!slot.material || !slot.material->program.name) return;
         auto const& program = slot.material->program;
         ccGLUseProgram(program.name);
         uploadParams(slot, program, 0);
@@ -122,5 +122,45 @@ namespace imeslib {
         if (builtins.time != -1) glUniform1f(builtins.time, slot.time);
         if (builtins.delta != -1) glUniform1f(builtins.delta, slot.delta);
         if (builtins.intensity != -1) glUniform1f(builtins.intensity, slot.fade);
+    }
+
+    // Context loss
+    static void dropProgram(MaterialProgram& material, bool deleteNames) {
+        if (deleteNames && material.cc->m_uProgram) ccGLDeleteProgram(material.cc->m_uProgram);
+        material.cc->reset();
+        material.program.name = 0;
+    }
+
+    void dropMaterials(bool deleteNames) {
+        for (auto& slot : slots) {
+            if (slot.alive && slot.material) dropProgram(*slot.material, deleteNames);
+        }
+        for (auto& [shader, programs] : pool) {
+            for (auto& material : programs)
+                dropProgram(material, deleteNames);
+        }
+        pool.clear();
+    }
+
+    void rebuildMaterials() {
+        for (auto& slot : slots) {
+            if (!slot.alive || !slot.material) continue;
+            auto const& shader = slot.steps[0];
+            auto compiled = compileFile(registry.at(shader).file, shader);
+            if (!compiled) log::error("{}", compiled.unwrapErr());
+            auto program = std::move(compiled).unwrapOr(Program{});
+            if (program.name) {
+                slot.material->cc->m_uProgram = program.name;
+                slot.material->cc->updateUniforms();
+                slot.material->program = std::move(program);
+                uploadMaterial(slot);
+                continue;
+            }
+            vfx::Fx fx{static_cast<uint32_t>(&slot - slots.data()) + 1, slot.gen};
+            for (auto const& target : slot.targets) {
+                if (auto material = std::get_if<vfx::Material>(&target))
+                    restoreMaterial(fx, slot, material->node.lock().data());
+            }
+        }
     }
 } // namespace imeslib
