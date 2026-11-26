@@ -7,14 +7,24 @@
 #include <algorithm>
 #include <array>
 #include <functional>
+#include <initializer_list>
 #include <matjson/std.hpp>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 using namespace geode::prelude;
 
 namespace imeslib {
+
+    Result<> checkFields(matjson::Value const& json, std::initializer_list<std::string_view> known) {
+        for (auto const& item : json) {
+            auto field = item.getKey().value_or("");
+            if (!std::ranges::contains(known, field)) return Err("unknown field {}", field);
+        }
+        return Ok();
+    }
 
     template <class T, class F = std::identity>
     static Result<vfx::Value> parse(matjson::Value const& json, std::string const& invalid, F make = {}) {
@@ -87,11 +97,7 @@ namespace imeslib {
         std::string const& name, matjson::Value const& entry, Program const& program
     ) {
         if (!entry.isObject()) return Err("entry is not an object");
-        for (auto const& item : entry) {
-            auto field = item.getKey().value_or("");
-            if (field != "type" && field != "default" && field != "min" && field != "max")
-                return Err("unknown field {}", field);
-        }
+        GEODE_UNWRAP(checkFields(entry, {"type", "default", "min", "max"}));
         if (!entry.contains("type")) return Err("missing type");
         if (!entry.contains("default")) return Err("missing default");
         if (!entry["type"].isString()) return Err("type is not a string");

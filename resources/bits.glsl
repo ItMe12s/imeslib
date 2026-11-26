@@ -2,49 +2,31 @@
 // exact only under highp mediump caps bit ops at about 2^11
 // unpack16 needs nearest sampling, linear filtering blends hi and lo
 
-float bitAnd(float a, float b) {
+float bitOp(float a, float b, int op) {
     float r = 0.0;
     float p = 1.0;
     for (int i = 0; i < 24; i++) {
         float la = a - 2.0 * floor(a * 0.5);
         float lb = b - 2.0 * floor(b * 0.5);
-        r += la * lb * p;
+        r += (op == 0 ? la * lb : op == 1 ? max(la, lb) : abs(la - lb)) * p;
         a = floor(a * 0.5);
         b = floor(b * 0.5);
         p *= 2.0;
         if (a < 0.5 && b < 0.5) break;
     }
     return r;
+}
+
+float bitAnd(float a, float b) {
+    return bitOp(a, b, 0);
 }
 
 float bitOr(float a, float b) {
-    float r = 0.0;
-    float p = 1.0;
-    for (int i = 0; i < 24; i++) {
-        float la = a - 2.0 * floor(a * 0.5);
-        float lb = b - 2.0 * floor(b * 0.5);
-        r += max(la, lb) * p;
-        a = floor(a * 0.5);
-        b = floor(b * 0.5);
-        p *= 2.0;
-        if (a < 0.5 && b < 0.5) break;
-    }
-    return r;
+    return bitOp(a, b, 1);
 }
 
 float bitXor(float a, float b) {
-    float r = 0.0;
-    float p = 1.0;
-    for (int i = 0; i < 24; i++) {
-        float la = a - 2.0 * floor(a * 0.5);
-        float lb = b - 2.0 * floor(b * 0.5);
-        r += abs(la - lb) * p;
-        a = floor(a * 0.5);
-        b = floor(b * 0.5);
-        p *= 2.0;
-        if (a < 0.5 && b < 0.5) break;
-    }
-    return r;
+    return bitOp(a, b, 2);
 }
 
 float bitShl(float a, float n) {

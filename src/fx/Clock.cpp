@@ -16,12 +16,6 @@ namespace imeslib {
     // compared only, a WeakRef would keep the layer and its get() alive into the next scene
     static GJBaseGameLayer* seenGame = nullptr;
 
-    static WeakRef<CCNode> const* nodeOf(vfx::Target const& target) {
-        if (auto node = std::get_if<vfx::Node>(&target)) return &node->node;
-        if (auto material = std::get_if<vfx::Material>(&target)) return &material->node;
-        return nullptr;
-    }
-
     static bool inGame(Slot const& slot) {
         auto game = GJBaseGameLayer::get();
         if (slot.targets.empty() || !game) return false;
@@ -39,8 +33,7 @@ namespace imeslib {
         seenGame = layer;
         auto lost = false;
         std::vector<vfx::Fx> orphans;
-        for (size_t i = 0; i < slots.size(); i++) {
-            auto& slot = slots[i];
+        for (auto& slot : slots) {
             if (!slot.alive) continue;
             auto count = slot.targets.size();
             std::erase_if(slot.targets, [&](vfx::Target const& target) {
@@ -51,8 +44,7 @@ namespace imeslib {
             });
             if (slot.targets.size() == count) continue;
             lost = true;
-            if (slot.targets.empty() && !slot.persist)
-                orphans.push_back({static_cast<uint32_t>(i + 1), slot.gen});
+            if (slot.targets.empty() && !slot.persist) orphans.push_back(handleOf(slot));
         }
         if (lost) refreshCapture();
         for (auto fx : orphans)
@@ -81,8 +73,7 @@ namespace imeslib {
                 slot.delta = step;
                 if (frozen) continue;
                 slot.time += step;
-                if (slot.lifetime && slot.time >= *slot.lifetime)
-                    expired.push_back({static_cast<uint32_t>(&slot - slots.data() + 1), slot.gen});
+                if (slot.lifetime && slot.time >= *slot.lifetime) expired.push_back(handleOf(slot));
                 stepTweens(slot);
                 if (!slot.fadeTween) continue;
                 vfx::Value fade = slot.fade;
@@ -94,9 +85,8 @@ namespace imeslib {
             }
             for (auto fx : expired)
                 destroyFx(fx);
-            for (auto const& slot : slots) {
-                if (slot.alive) uploadMaterial(slot);
-            }
+            for (auto const& slot : slots)
+                uploadMaterial(slot);
         }
     };
 } // namespace imeslib

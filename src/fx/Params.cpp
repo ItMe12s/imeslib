@@ -49,7 +49,32 @@ namespace imeslib {
         );
     }
 
-    static void zero(Uniform const& u);
+    static void zero(Uniform const& u) {
+        static std::vector<GLfloat> floats;
+        static std::vector<GLint> ints;
+        static std::vector<GLint> samplers;
+        auto count = static_cast<size_t>(u.size);
+        auto lanes = [&](size_t n) {
+            if (floats.size() < count * n) floats.resize(count * n);
+            return floats.data();
+        };
+        switch (u.type) {
+            case GL_FLOAT: glUniform1fv(u.location, u.size, lanes(1)); break;
+            case GL_FLOAT_VEC2: glUniform2fv(u.location, u.size, lanes(2)); break;
+            case GL_FLOAT_VEC3: glUniform3fv(u.location, u.size, lanes(3)); break;
+            case GL_FLOAT_VEC4: glUniform4fv(u.location, u.size, lanes(4)); break;
+            case GL_BOOL:
+            case GL_INT:
+                if (ints.size() < count) ints.resize(count);
+                glUniform1iv(u.location, u.size, ints.data());
+                break;
+            case GL_SAMPLER_2D:
+                if (samplers.size() < count) samplers.resize(count, clearUnit);
+                glUniform1iv(u.location, u.size, samplers.data());
+                break;
+            default: break;
+        }
+    }
 
     static bool upload(Uniform const& u, vfx::Value const& value) {
         if (!fits(u, value)) return false;
@@ -80,33 +105,6 @@ namespace imeslib {
             value
         );
         return true;
-    }
-
-    static void zero(Uniform const& u) {
-        static std::vector<GLfloat> floats;
-        static std::vector<GLint> ints;
-        static std::vector<GLint> samplers;
-        auto count = static_cast<size_t>(u.size);
-        auto lanes = [&](size_t n) {
-            if (floats.size() < count * n) floats.resize(count * n);
-            return floats.data();
-        };
-        switch (u.type) {
-            case GL_FLOAT: glUniform1fv(u.location, u.size, lanes(1)); break;
-            case GL_FLOAT_VEC2: glUniform2fv(u.location, u.size, lanes(2)); break;
-            case GL_FLOAT_VEC3: glUniform3fv(u.location, u.size, lanes(3)); break;
-            case GL_FLOAT_VEC4: glUniform4fv(u.location, u.size, lanes(4)); break;
-            case GL_BOOL:
-            case GL_INT:
-                if (ints.size() < count) ints.resize(count);
-                glUniform1iv(u.location, u.size, ints.data());
-                break;
-            case GL_SAMPLER_2D:
-                if (samplers.size() < count) samplers.resize(count, clearUnit);
-                glUniform1iv(u.location, u.size, samplers.data());
-                break;
-            default: break;
-        }
     }
 
     // Defaults

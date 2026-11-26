@@ -6,9 +6,7 @@
 #include <Geode/Geode.hpp>
 #include <Geode/utils/file.hpp>
 #include <algorithm>
-#include <initializer_list>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -17,14 +15,6 @@ using namespace geode::prelude;
 namespace imeslib {
 
     // Passes
-    static Result<> checkFields(matjson::Value const& json, std::initializer_list<std::string_view> known) {
-        for (auto const& item : json) {
-            auto field = item.getKey().value_or("");
-            if (!std::ranges::contains(known, field)) return Err("unknown field {}", field);
-        }
-        return Ok();
-    }
-
     static Result<> readInputs(
         matjson::Value const& json, Program const& program, std::vector<std::string> const& names,
         PassInfo& info

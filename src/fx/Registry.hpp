@@ -84,6 +84,20 @@ namespace imeslib {
         return slot.alive && slot.gen == fx.gen ? &slot : nullptr;
     }
 
-    void warnOnce(Slot const& slot, std::string_view what, std::string const& key);
+    inline vfx::Fx handleOf(Slot const& slot) {
+        return {static_cast<uint32_t>(&slot - slots.data() + 1), slot.gen};
+    }
+
+    inline bool isActive(Slot const& slot) {
+        return slot.alive && !slot.suppressed && (slot.shown || slot.fade > 0.f);
+    }
+
+    inline geode::WeakRef<cocos2d::CCNode> const* nodeOf(vfx::Target const& target) {
+        if (auto node = std::get_if<vfx::Node>(&target)) return &node->node;
+        if (auto material = std::get_if<vfx::Material>(&target)) return &material->node;
+        return nullptr;
+    }
+
+    void warnOnce(Slot const& slot, std::string_view what, std::string_view key);
     void destroyFx(vfx::Fx fx);
 } // namespace imeslib

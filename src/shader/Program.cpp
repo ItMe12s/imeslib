@@ -11,7 +11,7 @@ using namespace geode::prelude;
 
 namespace imeslib {
 
-// Platform
+    // Platform
 #ifdef GEODE_IS_MOBILE
     constexpr std::string_view version = "#version 100\n";
     constexpr std::string_view precision =
@@ -39,7 +39,7 @@ namespace imeslib {
         "    gl_Position = a_position;\n"
         "}\n";
 
-    // GLSL ES 1.00 and 1.10 continue at line + 1 after #line, so the effect starts at line 1 of source 0
+    // GLSL ES 1.00 and 1.10 continue at line + 1 after #line, so effect and material code start at line 1 of source 0
     constexpr std::string_view fragmentHeader =
         "uniform sampler2D u_scene;\n"
         "uniform sampler2D u_input;\n"
@@ -86,7 +86,6 @@ namespace imeslib {
         "    v_local = a_position.xy;\n"
         "}\n";
 
-    // GLSL ES 1.00 and 1.10 continue at line + 1 after #line, so the material starts at line 1 of source 0
     constexpr std::string_view materialFragmentHeader =
         "uniform sampler2D CC_Texture0;\n"
         "uniform float u_time;\n"

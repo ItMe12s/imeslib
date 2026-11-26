@@ -197,8 +197,8 @@ namespace imeslib {
 
     void RenderTarget::release() {
         if (m_texture) ccGLDeleteTextureN(0, m_texture);
-        if (m_framebuffer) glDeleteFramebuffers(1, &m_framebuffer);
-        if (m_stencil) glDeleteRenderbuffers(1, &m_stencil);
+        glDeleteFramebuffers(1, &m_framebuffer);
+        glDeleteRenderbuffers(1, &m_stencil);
         forget();
     }
 

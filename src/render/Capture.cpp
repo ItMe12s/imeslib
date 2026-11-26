@@ -178,18 +178,16 @@ namespace imeslib {
 
     static bool anyShown(auto&& match) {
         return std::ranges::any_of(slots, [&](Slot const& slot) {
-            return slot.alive && !slot.suppressed && (slot.shown || slot.fade > 0.f) &&
-                std::ranges::any_of(slot.targets, match);
+            return isActive(slot) && std::ranges::any_of(slot.targets, match);
         });
     }
 
-    static bool anyView(bool hud) {
+    static bool anyView(std::optional<bool> hud = std::nullopt) {
         return std::ranges::any_of(slots, [&](Slot const& slot) {
-            return slot.alive && !slot.suppressed && (slot.shown || slot.fade > 0.f) &&
-                std::ranges::any_of(slot.params, [&](auto const& param) {
+            return isActive(slot) && std::ranges::any_of(slot.params, [&](auto const& param) {
                        auto texture = std::get_if<vfx::Texture>(&param.second);
                        auto view = texture ? std::get_if<vfx::GameView>(texture) : nullptr;
-                       return view && view->hud == hud;
+                       return view && (!hud || view->hud == *hud);
                    });
         });
     }
@@ -606,7 +604,7 @@ namespace imeslib {
             queued = false;
             std::unordered_set<CCNode*> live;
             for (auto const& slot : slots) {
-                if (!slot.alive || slot.suppressed || !(slot.shown || slot.fade > 0.f)) continue;
+                if (!isActive(slot)) continue;
                 for (auto const& target : slot.targets) {
                     auto node = std::get_if<vfx::Node>(&target);
                     if (!node) continue;
@@ -621,21 +619,15 @@ namespace imeslib {
             for (auto node : live)
                 nodeCaptures.try_emplace(node);
             auto hidden = [](PrevKey const& key, Prev const& prev) {
-                if (key.first >= slots.size()) return true;
                 auto const& slot = slots[key.first];
-                return !slot.alive || slot.gen != prev.gen || slot.suppressed ||
-                    !(slot.shown || slot.fade > 0.f);
+                return slot.gen != prev.gen || !isActive(slot);
             };
             for (auto state : {&sceneCapture, &worldCapture, &hudCapture, &gameCapture})
                 dropPrevs(*state, hidden);
             for (auto& state : nodeCaptures | std::views::values)
                 dropPrevs(state, hidden);
             toggle(sceneHook, anyShown(holds<vfx::Scene>) || !nodeCaptures.empty());
-            toggle(
-                gameHook,
-                anyShown(holds<vfx::Game>) || anyShown(holds<vfx::Hud>) || anyView(false) ||
-                    anyView(true)
-            );
+            toggle(gameHook, anyShown(holds<vfx::Game>) || anyShown(holds<vfx::Hud>) || anyView());
             toggle(scissorHook, !nodeCaptures.empty());
         });
     }
@@ -683,11 +675,11 @@ class $modify(CaptureNode, CCNode) {
                 CCNode::visit();
             });
         }
-        auto running = static_cast<CCNode*>(this) == CCDirector::get()->getRunningScene();
+        if (static_cast<CCNode*>(this) != CCDirector::get()->getRunningScene())
+            return CCNode::visit();
         imeslib::capture(
             imeslib::sceneCapture,
-            running ? imeslib::chainOf(imeslib::holds<imeslib::vfx::Scene>) :
-                      std::vector<imeslib::Pass>{},
+            imeslib::chainOf(imeslib::holds<imeslib::vfx::Scene>),
             imeslib::Backdrop::Caller,
             std::nullopt,
             [this] {

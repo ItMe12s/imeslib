@@ -23,8 +23,6 @@ namespace imeslib {
     static std::map<std::string, std::vector<MaterialProgram>> pool;
     static std::vector<Binding> bindings;
 
-    static void dropProgram(MaterialProgram& material, bool deleteNames);
-
     static void pruneBindings() {
         std::erase_if(bindings, [](Binding const& binding) {
             return !binding.node.lock();
@@ -38,6 +36,12 @@ namespace imeslib {
     }
 
     // Programs
+    static void dropProgram(MaterialProgram& material, bool deleteNames) {
+        if (deleteNames && material.cc->m_uProgram) ccGLDeleteProgram(material.cc->m_uProgram);
+        material.cc->reset();
+        material.program.name = 0;
+    }
+
     static MaterialProgram wrap(Program program) {
         auto cc = new CCGLProgram();
         cc->autorelease();
@@ -82,8 +86,8 @@ namespace imeslib {
         else {
             if (previous && previous != &slot) {
                 std::erase_if(previous->targets, [&](vfx::Target const& target) {
-                    auto material = std::get_if<vfx::Material>(&target);
-                    return material && material->node.lock().data() == node;
+                    auto other = nodeOf(target);
+                    return other && other->lock().data() == node;
                 });
                 warnOnce(slot, "material replaced another fx on", "node");
             }
@@ -127,19 +131,12 @@ namespace imeslib {
         ccGLUseProgram(program.name);
         uploadParams(slot, program, 0);
         auto const& builtins = program.builtins;
-        if (builtins.time != -1) glUniform1f(builtins.time, slot.time);
-        if (builtins.delta != -1) glUniform1f(builtins.delta, slot.delta);
-        if (builtins.intensity != -1)
-            glUniform1f(builtins.intensity, slot.suppressed ? 0.f : slot.fade);
+        glUniform1f(builtins.time, slot.time);
+        glUniform1f(builtins.delta, slot.delta);
+        glUniform1f(builtins.intensity, slot.suppressed ? 0.f : slot.fade);
     }
 
     // Context loss
-    static void dropProgram(MaterialProgram& material, bool deleteNames) {
-        if (deleteNames && material.cc->m_uProgram) ccGLDeleteProgram(material.cc->m_uProgram);
-        material.cc->reset();
-        material.program.name = 0;
-    }
-
     void dropMaterials(bool deleteNames) {
         for (auto& slot : slots) {
             if (slot.alive && slot.material) dropProgram(*slot.material, deleteNames);
@@ -174,7 +171,7 @@ namespace imeslib {
                 uploadMaterial(slot);
                 continue;
             }
-            vfx::Fx fx{static_cast<uint32_t>(&slot - slots.data()) + 1, slot.gen};
+            auto fx = handleOf(slot);
             for (auto const& target : slot.targets) {
                 if (auto material = std::get_if<vfx::Material>(&target))
                     restoreMaterial(fx, slot, material->node.lock().data());

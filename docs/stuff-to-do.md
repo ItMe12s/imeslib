@@ -106,7 +106,7 @@ namespace imeslib::vfx {
 
 ## Capture
 
-- [x] `GJBaseGameLayer::visit` and scene `CCNode::visit` hooks at `Priority::VeryLate`
+- [x] `GJBaseGameLayer::visit` and scene `CCNode::visit` hooks at `Priority::VeryLatePost`
 - [x] Hooks register disabled, toggled on only while some fx uses that target kind
 - [x] Re-entrancy guard per target kind, `Game` nests inside `Scene`
 - [x] Read caller FBO and viewport at visit time, last fx writes straight back to them
@@ -219,7 +219,7 @@ namespace imeslib::vfx {
 ## Pass graphs
 
 - [x] `<name>.fx.json` in a dependent mod's resources registers as `modid/<name>`
-- [x] A `.glsl` and a `.fx.json` with the same name: the first one found wins, the other logs a warning
+- [x] A `.glsl` and a `.fx.json` with the same name, the first one found wins and the other logs a warning
 - [x] `vfx::load(name, file)` takes a `.fx.json` too
 - [x] Root `{"passes": [...]}`, unknown fields are an error
 - [x] Pass fields `name`, `shader`, `scale`, `inputs`, `params`, `filter`
@@ -302,7 +302,7 @@ namespace imeslib::vfx {
 - [ ] Steps take an optional `input` (scene or an earlier step) and `scale`
 - [ ] Merge consecutive steps that only use their `scene` argument into one program
 - [ ] Built-in pack with bloom, blur, vignette, chromatic, grayscale and more
-- [ ] Built-in pack written from scratch, not RobTop's GLSL
+- [ ] Built-in pack written from scratch and not RobTop's GLSL
 - [ ] Fx output as a texture param, the fx keeps its own output texture
 - [ ] Output readers earlier in the frame get last frame's output
 - [ ] Param tween sequences through `CCSequence`, `CCDelayTime` and `CCCallFunc`

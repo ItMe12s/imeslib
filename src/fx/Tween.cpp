@@ -115,20 +115,23 @@ namespace imeslib {
     }
 
     // Tweens
+    std::optional<Tween> makeTween(vfx::Value& current, vfx::Value to, vfx::TweenInfo info) {
+        info.time = std::max(info.time, 0.f);
+        info.delay = std::max(info.delay, 0.f);
+        if (info.time > 0.f || info.delay > 0.f) return Tween{current, std::move(to), info};
+        if (!info.reverses) current = std::move(to);
+        return std::nullopt;
+    }
+
     void startTween(Slot& slot, uint32_t index, vfx::Value to, vfx::TweenInfo info) {
         auto& [key, current] = slot.params[index - 1];
         if (!lerp(current, to, 0.f)) {
             warnOnce(slot, current.index() == to.index() ? "cannot tween" : "type mismatch on", key);
             return;
         }
-        info.time = std::max(info.time, 0.f);
-        info.delay = std::max(info.delay, 0.f);
-        if (info.time == 0.f && info.delay == 0.f) {
-            slot.tweens.erase(index);
-            if (!info.reverses) current = std::move(to);
-            return;
-        }
-        slot.tweens[index] = {current, std::move(to), info};
+        if (auto tween = makeTween(current, std::move(to), info))
+            slot.tweens[index] = std::move(*tween);
+        else slot.tweens.erase(index);
     }
 
     bool stepTween(Tween& tween, vfx::Value& target, float delta) {

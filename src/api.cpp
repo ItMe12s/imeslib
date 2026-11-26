@@ -35,7 +35,7 @@ namespace imeslib {
         return slot && param.index > 0 && param.index <= slot->params.size() ? slot : nullptr;
     }
 
-    void warnOnce(Slot const& slot, std::string_view what, std::string const& key) {
+    void warnOnce(Slot const& slot, std::string_view what, std::string_view key) {
         if (firstTime(fmt::format("{} {} {}", slot.created, what, key)))
             log::warn("{} ({}): {} {}", slot.steps, slot.owner->getID(), what, key);
     }
@@ -58,14 +58,9 @@ namespace imeslib {
         if (!slot) return;
         auto changed = slot->shown != shown;
         slot->shown = shown;
-        auto target = shown ? 1.f : 0.f;
-        info.time = std::max(info.time, 0.f);
-        info.delay = std::max(info.delay, 0.f);
-        if (info.time == 0.f && info.delay == 0.f) {
-            slot->fadeTween.reset();
-            if (!info.reverses) slot->fade = target;
-        }
-        else slot->fadeTween = Tween{slot->fade, target, info};
+        vfx::Value fade = slot->fade;
+        slot->fadeTween = makeTween(fade, shown ? 1.f : 0.f, info);
+        slot->fade = std::get<float>(fade);
         uploadMaterial(*slot);
         refreshCapture();
         if (changed) sendState(fx, shown ? vfx::State::Shown : vfx::State::Hidden);
@@ -73,10 +68,8 @@ namespace imeslib {
 
     static bool sameTarget(vfx::Target const& a, vfx::Target const& b) {
         if (a.index() != b.index()) return false;
-        if (auto const* m = std::get_if<vfx::Material>(&a))
-            return m->node.lock().data() == std::get<vfx::Material>(b).node.lock().data();
-        auto const* x = std::get_if<vfx::Node>(&a);
-        return !x || x->node.lock().data() == std::get<vfx::Node>(b).node.lock().data();
+        auto node = nodeOf(a);
+        return !node || node->lock().data() == nodeOf(b)->lock().data();
     }
 
     static std::map<uint64_t, std::pair<Mod*, vfx::Filter>> suppressions;
@@ -93,8 +86,7 @@ namespace imeslib {
 
     static void refreshSuppression() {
         std::vector<std::pair<vfx::Fx, bool>> changes;
-        for (size_t i = 0; i < slots.size(); i++) {
-            auto& slot = slots[i];
+        for (auto& slot : slots) {
             if (!slot.alive) continue;
             auto suppressed = std::ranges::any_of(suppressions, [&](auto const& entry) {
                 return matches(slot, entry.second.first, entry.second.second);
@@ -102,7 +94,7 @@ namespace imeslib {
             if (suppressed == slot.suppressed) continue;
             slot.suppressed = suppressed;
             uploadMaterial(slot);
-            changes.push_back({vfx::Fx{static_cast<uint32_t>(i + 1), slot.gen}, suppressed});
+            changes.push_back({handleOf(slot), suppressed});
         }
         if (changes.empty()) return;
         refreshCapture();
@@ -211,7 +203,7 @@ Result<imeslib::vfx::Fx> imeslib::vfx::detail::create(
         .created = ++counter,
         .material = std::move(material),
     };
-    auto fx = Fx{static_cast<uint32_t>(slot - slots.begin() + 1), slot->gen};
+    auto fx = handleOf(*slot);
     imeslib::refreshSuppression();
     set(fx, std::move(params));
     return Ok(fx);
@@ -342,7 +334,7 @@ imeslib::vfx::Param imeslib::vfx::detail::param(Fx fx, std::string key) {
         imeslib::warnOnce(*slot, "unknown uniform", key);
         return {};
     }
-    auto const& uniforms = registry.at(slot->steps[target->first]).program.uniforms;
+    auto const& uniforms = slot->programs[target->first]->uniforms;
     auto uniform = uniforms.find(target->second);
     if (uniform == uniforms.end()) {
         imeslib::warnOnce(*slot, "unknown uniform", key);
