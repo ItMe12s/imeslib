@@ -286,7 +286,6 @@ namespace imeslib::vfx {
 ## Debugging
 
 - [x] `vfx::list()`
-- [ ] `vfx::reload(name)` keeps running fx and params
 
 ## Release
 
@@ -312,7 +311,5 @@ namespace imeslib::vfx {
 - [ ] Accessibility Geode settings for intensity, reduce flashes, disable all
 - [ ] Debug node via `devtools::registerNode` (optional `geode.devtools`, no page API)
 - [ ] Per-fx GPU timings in the debug node
-- [ ] Hot reload by polling `asp::fs::metadata` mtime in dev builds
-- [ ] No file watcher in Geode v6, polling only
 - [ ] Move LuauAPI's `CCViewportFrame` (`src/render3d/viewport`) into imeslib
 - [ ] Luau binding
