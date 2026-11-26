@@ -8,6 +8,7 @@
 #include <Geode/utils/file.hpp>
 #include <algorithm>
 #include <ranges>
+#include <regex>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -53,6 +54,11 @@ namespace imeslib {
         return Ok();
     }
 
+    static bool definesMaterial(std::string_view source) {
+        static std::regex const pattern(R"(\bvec4\s+material\s*\()");
+        return std::regex_search(source.begin(), source.end(), pattern);
+    }
+
     Result<Program> compileFile(std::string const& filename, std::string_view shader) {
         auto path = CCFileUtils::get()->fullPathForFilename(filename.c_str(), true);
         GEODE_UNWRAP_INTO(auto text, file::readString(path).mapErr([&](auto const& e) {
@@ -61,12 +67,15 @@ namespace imeslib {
         std::string source;
         std::vector<std::string> files;
         GEODE_UNWRAP(expand(source, files, path, text, shader.substr(0, shader.find('/'))));
-        GEODE_UNWRAP_INTO(auto program, compileProgram(source).mapErr([&](std::string const& error) {
-            auto message = fmt::format("{}: {}", path, error);
-            for (size_t i = 1; i < files.size(); i++)
-                message += fmt::format("\nsource {} is {}", i, files[i]);
-            return message;
-        }));
+        GEODE_UNWRAP_INTO(
+            auto program,
+            compileProgram(source, definesMaterial(source)).mapErr([&](std::string const& error) {
+                auto message = fmt::format("{}: {}", path, error);
+                for (size_t i = 1; i < files.size(); i++)
+                    message += fmt::format("\nsource {} is {}", i, files[i]);
+                return message;
+            })
+        );
         auto sidecar = CCFileUtils::get()->fullPathForFilename((filename + ".json").c_str(), true);
         if (!CCFileUtils::get()->isFileExist(sidecar)) return Ok(std::move(program));
         auto defaults = readDefaults(sidecar, program);

@@ -59,7 +59,11 @@ namespace imeslib::vfx {
 
     struct Hud {};
 
-    using Target = std::variant<Game, Scene, Node, Hud>;
+    struct Material {
+        geode::WeakRef<cocos2d::CCNode> node;
+    };
+
+    using Target = std::variant<Game, Scene, Node, Hud, Material>;
 
     // Options
     enum class EasingStyle {

@@ -71,6 +71,40 @@ namespace imeslib {
         "    gl_FragColor = u_transparent ? vec4(color.rgb * color.a, color.a) : color;\n"
         "}\n";
 
+    constexpr std::string_view materialVertexSource =
+        "attribute vec4 a_position;\n"
+        "attribute vec2 a_texCoord;\n"
+        "attribute vec4 a_color;\n"
+        "uniform mat4 CC_MVPMatrix;\n"
+        "varying vec2 v_uv;\n"
+        "varying vec4 v_color;\n"
+        "varying vec2 v_local;\n"
+        "void main() {\n"
+        "    gl_Position = CC_MVPMatrix * a_position;\n"
+        "    v_color = a_color;\n"
+        "    v_uv = a_texCoord;\n"
+        "    v_local = a_position.xy;\n"
+        "}\n";
+
+    // GLSL ES 1.00 and 1.10 continue at line + 1 after #line, so the material starts at line 1 of source 0
+    constexpr std::string_view materialFragmentHeader =
+        "uniform sampler2D CC_Texture0;\n"
+        "uniform float u_time;\n"
+        "uniform float u_delta;\n"
+        "uniform float u_intensity;\n"
+        "varying vec2 v_uv;\n"
+        "varying vec4 v_color;\n"
+        "varying vec2 v_local;\n"
+        "#line 0 0\n";
+
+    constexpr std::string_view materialFragmentMain =
+        "\nvoid main() {\n"
+        "    vec4 color = v_color * texture2D(CC_Texture0, v_uv);\n"
+        "    if (u_intensity > 0.0) color = mix(color, material(color, v_uv, v_local), "
+        "u_intensity);\n"
+        "    gl_FragColor = color;\n"
+        "}\n";
+
     constexpr std::array<std::string_view, 9> builtinUniforms = {
         "u_scene",
         "u_input",
@@ -248,10 +282,13 @@ namespace imeslib {
         }
     }
 
-    static Result<> checkLimits(std::map<std::string, Uniform, std::less<>> const& uniforms, bool prev) {
+    static Result<> checkLimits(
+        std::map<std::string, Uniform, std::less<>> const& uniforms, bool prev, bool material
+    ) {
         std::vector<Packed> packed;
         GLint samplers = 0;
         for (auto const& [name, uniform] : uniforms) {
+            if (name.starts_with("CC_")) continue;
             if (uniform.type == GL_SAMPLER_2D || uniform.type == GL_SAMPLER_CUBE) {
                 if (!std::ranges::contains(builtinUniforms, name)) samplers += uniform.size;
                 continue;
@@ -261,6 +298,7 @@ namespace imeslib {
             packed.push_back(shape);
         }
 
+        if (material && samplers > 0) return Err("material shaders can't take textures");
         auto units = inputUnit - prevUnit - (prev ? 1 : 0);
         if (samplers > units) return Err("{} texture samplers, the limit is {}", samplers, units);
         if (!packs(std::move(packed), 16))
@@ -269,7 +307,7 @@ namespace imeslib {
     }
 
     // Program
-    Result<Program> compileProgram(std::string_view effect) {
+    Result<Program> compileProgram(std::string_view source, bool material) {
         std::string_view extension = "";
 #ifdef GEODE_IS_MOBILE
         auto extensions = reinterpret_cast<char const*>(glGetString(GL_EXTENSIONS));
@@ -278,9 +316,18 @@ namespace imeslib {
         }
 #endif
 
-        GEODE_UNWRAP_INTO(auto vertex, compileShader(GL_VERTEX_SHADER, {version, vertexSource}));
+        GEODE_UNWRAP_INTO(
+            auto vertex,
+            compileShader(GL_VERTEX_SHADER, {version, material ? materialVertexSource : vertexSource})
+        );
         auto fragment = compileShader(
-            GL_FRAGMENT_SHADER, {version, extension, precision, fragmentHeader, effect, fragmentMain}
+            GL_FRAGMENT_SHADER,
+            {version,
+             extension,
+             precision,
+             material ? materialFragmentHeader : fragmentHeader,
+             source,
+             material ? materialFragmentMain : fragmentMain}
         );
         if (fragment.isErr()) {
             glDeleteShader(vertex);
@@ -292,6 +339,7 @@ namespace imeslib {
         glAttachShader(program, fragment.unwrap());
         glBindAttribLocation(program, kCCVertexAttrib_Position, "a_position");
         glBindAttribLocation(program, kCCVertexAttrib_TexCoords, "a_texCoord");
+        if (material) glBindAttribLocation(program, kCCVertexAttrib_Color, "a_color");
         glLinkProgram(program);
         glDeleteShader(vertex);
         glDeleteShader(fragment.unwrap());
@@ -320,12 +368,13 @@ namespace imeslib {
             .transparent = location("u_transparent"),
             .intensity = location("u_intensity"),
         };
-        if (auto limits = checkLimits(uniforms, builtins.prev != -1); !limits) {
+        if (auto limits = checkLimits(uniforms, builtins.prev != -1, material); !limits) {
             ccGLDeleteProgram(program);
             return Err(limits.unwrapErr());
         }
         std::erase_if(uniforms, [](auto const& entry) {
-            return std::ranges::contains(builtinUniforms, entry.first);
+            return entry.first.starts_with("CC_") ||
+                std::ranges::contains(builtinUniforms, entry.first);
         });
         for (auto& [name, uniform] : uniforms) {
             if (uniform.type != GL_SAMPLER_2D) continue;
@@ -333,6 +382,6 @@ namespace imeslib {
             if (rect != uniforms.end() && rect->second.type == GL_FLOAT_VEC4 && rect->second.size == 1)
                 uniform.rect = rect->second.location;
         }
-        return Ok(Program{program, std::move(uniforms), builtins});
+        return Ok(Program{program, std::move(uniforms), builtins, {}, material});
     }
 } // namespace imeslib

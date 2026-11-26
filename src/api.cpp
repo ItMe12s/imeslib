@@ -79,6 +79,8 @@ namespace imeslib {
 
     static bool sameTarget(vfx::Target const& a, vfx::Target const& b) {
         if (a.index() != b.index()) return false;
+        if (auto const* m = std::get_if<vfx::Material>(&a))
+            return m->node.lock().data() == std::get<vfx::Material>(b).node.lock().data();
         auto const* x = std::get_if<vfx::Node>(&a);
         return !x || x->node.lock().data() == std::get<vfx::Node>(b).node.lock().data();
     }

@@ -34,7 +34,8 @@ namespace imeslib {
         std::map<std::string, Uniform, std::less<>> uniforms;
         Builtins builtins;
         vfx::ParamInfos defaults;
+        bool material = false;
     };
 
-    geode::Result<Program> compileProgram(std::string_view effect);
+    geode::Result<Program> compileProgram(std::string_view source, bool material = false);
 } // namespace imeslib
