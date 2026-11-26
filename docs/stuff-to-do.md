@@ -144,7 +144,7 @@ namespace imeslib::vfx {
 - [x] `Fx::create({shaderA, shaderB}, params)` runs the steps in order
 - [x] Each step reads the previous step's output
 - [x] Steps show, hide and fade as one fx
-- [ ] Steps suppress as one fx
+- [x] Steps suppress as one fx
 - [x] `fx.addTarget(target)` / `fx.removeTarget(target)`
 - [x] Adding a target the fx already has updates it in place
 - [x] One fx on several targets renders once per target, shared params and clock
@@ -263,10 +263,10 @@ namespace imeslib::vfx {
 
 ## Suppression
 
-- [ ] `vfx::suppress(filter) -> Suppression`, released when the token drops
-- [ ] Suppressed fx are hidden with a frozen clock, resume where they were
-- [ ] Tokens stack, fx stays suppressed while any token matches
-- [ ] `Filter{.self = true}` suppresses the caller's own fx
+- [x] `vfx::suppress(filter) -> Suppression`, released when the token drops
+- [x] Suppressed fx are hidden with a frozen clock, resume where they were
+- [x] Tokens stack, fx stays suppressed while any token matches
+- [x] `Filter{.self = true}` suppresses the caller's own fx
 
 ## Context loss
 
