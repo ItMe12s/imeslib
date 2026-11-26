@@ -327,6 +327,12 @@ namespace imeslib {
         std::erase_if(uniforms, [](auto const& entry) {
             return std::ranges::contains(builtinUniforms, entry.first);
         });
+        for (auto& [name, uniform] : uniforms) {
+            if (uniform.type != GL_SAMPLER_2D) continue;
+            auto rect = uniforms.find(name + "_rect");
+            if (rect != uniforms.end() && rect->second.type == GL_FLOAT_VEC4 && rect->second.size == 1)
+                uniform.rect = rect->second.location;
+        }
         return Ok(Program{program, std::move(uniforms), builtins});
     }
 } // namespace imeslib

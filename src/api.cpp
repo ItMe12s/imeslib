@@ -129,8 +129,10 @@ Result<imeslib::vfx::Fx> imeslib::vfx::detail::create(
 ) {
     if (steps.empty()) return Err("fx needs at least one shader");
     Params defaults;
+    std::vector<Program const*> programs;
     for (size_t i = 0; i < steps.size(); i++) {
         GEODE_UNWRAP_INTO(auto program, compiled(steps[i]));
+        programs.push_back(program);
         for (auto const& info : program->defaults) {
             auto key = steps.size() == 1 ? info.name : fmt::format("{}.{}", i, info.name);
             defaults.emplace_back(std::move(key), info.value);
@@ -142,6 +144,7 @@ Result<imeslib::vfx::Fx> imeslib::vfx::detail::create(
     if (slot == slots.end()) slot = slots.emplace(slots.end());
     *slot = {
         .steps = std::move(steps),
+        .programs = std::move(programs),
         .owner = caller,
         .params = std::move(defaults),
         .gen = slot->gen,

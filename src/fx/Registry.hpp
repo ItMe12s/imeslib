@@ -33,6 +33,7 @@ namespace imeslib {
 
     struct Slot {
         std::vector<std::string> steps;
+        std::vector<Program const*> programs;
         geode::Mod* owner = nullptr;
         vfx::Params params;
         std::vector<vfx::Target> targets;

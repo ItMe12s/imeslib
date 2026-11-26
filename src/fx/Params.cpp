@@ -70,6 +70,7 @@ namespace imeslib {
     static void zero(Uniform const& u) {
         static std::vector<GLfloat> floats;
         static std::vector<GLint> ints;
+        static std::vector<GLint> samplers;
         auto count = static_cast<size_t>(u.size);
         auto lanes = [&](size_t n) {
             if (floats.size() < count * n) floats.resize(count * n);
@@ -86,7 +87,8 @@ namespace imeslib {
                 glUniform1iv(u.location, u.size, ints.data());
                 break;
             case GL_SAMPLER_2D:
-                glUniform1iv(u.location, u.size, std::vector<GLint>(count, clearUnit).data());
+                if (samplers.size() < count) samplers.resize(count, clearUnit);
+                glUniform1iv(u.location, u.size, samplers.data());
                 break;
             default: break;
         }
@@ -172,10 +174,7 @@ namespace imeslib {
         return std::pair{index, key.substr(dot + 1)};
     }
 
-    static void bindTexture(
-        Slot const& slot, Program const& program, std::string const& key, std::string_view name,
-        Uniform const& u, GLint& unit
-    ) {
+    static void bindTexture(Slot const& slot, std::string const& key, Uniform const& u, GLint& unit) {
         auto sampler = slot.textures.find(key);
         GLuint texture = 0;
         if (sampler != slot.textures.end()) {
@@ -194,17 +193,15 @@ namespace imeslib {
         ccGLBindTexture2DN(unit, texture);
         glUniform1i(u.location, unit);
         unit++;
-        auto rect = program.uniforms.find(std::string(name) + "_rect");
-        if (rect != program.uniforms.end() && rect->second.type == GL_FLOAT_VEC4 &&
-            rect->second.size == 1)
-            glUniform4fv(rect->second.location, 1, sampler->second.rect.data());
+        if (u.rect != -1) glUniform4fv(u.rect, 1, sampler->second.rect.data());
     }
 
     // Bind
     void uploadParams(Slot const& slot, Program const& program, size_t step) {
         GLint unit = program.builtins.prev == -1 ? prevUnit : prevUnit + 1;
         bindClearTexture();
-        std::vector<std::tuple<std::string_view, std::string const*, vfx::Value const*>> own;
+        static std::vector<std::tuple<std::string_view, std::string const*, vfx::Value const*>> own;
+        own.clear();
         for (auto const& [key, value] : slot.params) {
             auto target = paramTarget(slot, key);
             if (!target) warnOnce(slot, "unknown uniform", key);
@@ -224,7 +221,7 @@ namespace imeslib {
                 zero(uniform->second);
             }
             else if (std::holds_alternative<vfx::Texture>(*value))
-                bindTexture(slot, program, *key, name, uniform->second, unit);
+                bindTexture(slot, *key, uniform->second, unit);
         }
     }
 } // namespace imeslib

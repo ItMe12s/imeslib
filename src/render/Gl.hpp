@@ -19,6 +19,24 @@ namespace imeslib {
         ~GlGuard();
         GlGuard(GlGuard const&) = delete;
         GlGuard& operator=(GlGuard const&) = delete;
+        void restore() const;
+        bool enabled(GLenum cap) const;
+
+        GLint framebuffer() const {
+            return m_framebuffer;
+        }
+
+        std::array<GLint, 4> const& viewport() const {
+            return m_viewport;
+        }
+
+        std::array<GLint, 4> const& scissor() const {
+            return m_scissor;
+        }
+
+        std::array<GLfloat, 4> const& clearColor() const {
+            return m_clearColor;
+        }
 
     private:
         struct Attrib {
@@ -58,7 +76,7 @@ namespace imeslib {
     // Render target
     class RenderTarget {
     public:
-        bool resize(GLsizei width, GLsizei height);
+        bool resize(GLsizei width, GLsizei height, bool stencil = false);
         void bind();
         void clear(cocos2d::ccColor4F color, GLint stencil = 0);
         GLuint texture() const;

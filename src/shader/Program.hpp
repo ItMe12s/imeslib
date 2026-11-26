@@ -14,6 +14,7 @@ namespace imeslib {
         GLint location = -1;
         GLenum type = 0;
         GLint size = 0;
+        GLint rect = -1;
     };
 
     struct Builtins {

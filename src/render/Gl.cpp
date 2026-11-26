@@ -1,6 +1,7 @@
 #include "render/Gl.hpp"
 
 #include <Geode/Geode.hpp>
+#include <algorithm>
 
 using namespace geode::prelude;
 
@@ -62,6 +63,15 @@ namespace imeslib {
     }
 
     GlGuard::~GlGuard() {
+        restore();
+    }
+
+    bool GlGuard::enabled(GLenum cap) const {
+        auto entry = std::ranges::find(enableCaps, cap);
+        return entry != enableCaps.end() && m_enables[entry - enableCaps.begin()];
+    }
+
+    void GlGuard::restore() const {
         ccGLUseProgram(m_program);
         glUseProgram(m_program);
 
@@ -109,13 +119,13 @@ namespace imeslib {
     }
 
     // Render target
-    bool RenderTarget::resize(GLsizei width, GLsizei height) {
+    bool RenderTarget::resize(GLsizei width, GLsizei height, bool stencil) {
         if (m_broken || width <= 0 || height <= 0) return false;
         if (m_texture && width == m_width && height == m_height) return true;
         if (!m_texture) {
             glGenTextures(1, &m_texture);
             glGenFramebuffers(1, &m_framebuffer);
-            glGenRenderbuffers(1, &m_stencil);
+            if (stencil) glGenRenderbuffers(1, &m_stencil);
         }
 
         ccGLBindTexture2DN(0, m_texture);
@@ -127,12 +137,16 @@ namespace imeslib {
 
         glBindFramebuffer(GL_FRAMEBUFFER, m_framebuffer);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_texture, 0);
-        glBindRenderbuffer(GL_RENDERBUFFER, m_stencil);
-        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, width, height);
-        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, m_stencil);
-        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, m_stencil);
+        if (stencil) {
+            glBindRenderbuffer(GL_RENDERBUFFER, m_stencil);
+            glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, width, height);
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, m_stencil);
+            glFramebufferRenderbuffer(
+                GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, m_stencil
+            );
+        }
         auto status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
-        if (status != GL_FRAMEBUFFER_COMPLETE) {
+        if (stencil && status != GL_FRAMEBUFFER_COMPLETE) {
             glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, 0);
             glRenderbufferStorage(GL_RENDERBUFFER, GL_STENCIL_INDEX8, width, height);
             glFramebufferRenderbuffer(
@@ -164,7 +178,7 @@ namespace imeslib {
         glClearColor(color.r, color.g, color.b, color.a);
         glClearDepth(1);
         glClearStencil(stencil);
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+        glClear(GL_COLOR_BUFFER_BIT | (m_stencil ? GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT : 0));
     }
 
     GLuint RenderTarget::texture() const {

@@ -112,7 +112,10 @@ namespace imeslib {
     }
 
     static std::vector<Pass> chainOf(auto&& match) {
-        std::vector<Slot const*> found;
+        static std::vector<Slot const*> found;
+        static std::vector<std::pair<int, Slot const*>> ranked;
+        found.clear();
+        ranked.clear();
         for (auto const& slot : slots) {
             if (slot.alive && slot.fade > 0.f && std::ranges::any_of(slot.targets, match))
                 found.push_back(&slot);
@@ -127,7 +130,6 @@ namespace imeslib {
             }
             return priority;
         };
-        std::vector<std::pair<int, Slot const*>> ranked;
         for (auto slot : found)
             ranked.emplace_back(effective(slot), slot);
         std::ranges::sort(ranked, {}, [](auto const& entry) {
@@ -137,7 +139,7 @@ namespace imeslib {
         for (auto slot : ranked | std::views::values) {
             auto start = passes.size();
             for (size_t step = 0; step < slot->steps.size(); step++) {
-                auto const& program = registry.at(slot->steps[step]).program;
+                auto const& program = *slot->programs[step];
                 if (!program.name) {
                     passes.resize(start);
                     break;
@@ -278,36 +280,29 @@ namespace imeslib {
         if (state.capturing || (chain.empty() && !keep)) return visit();
 
         GlGuard guard;
-        GLint framebuffer = 0;
         GLint stencilRef = 0;
-        std::array<GLint, 4> vp = {};
-        std::array<GLint, 4> scissor = {};
-        std::array<GLfloat, 4> clear = {};
-        glGetIntegerv(GL_FRAMEBUFFER_BINDING, &framebuffer);
-        glGetIntegerv(GL_VIEWPORT, vp.data());
-        glGetIntegerv(GL_SCISSOR_BOX, scissor.data());
-        glGetFloatv(GL_COLOR_CLEAR_VALUE, clear.data());
-        auto scissored = glIsEnabled(GL_SCISSOR_TEST);
-        auto stenciled = glIsEnabled(GL_STENCIL_TEST);
+        auto framebuffer = guard.framebuffer();
+        auto const& vp = guard.viewport();
+        auto const& scissor = guard.scissor();
+        auto const& clear = guard.clearColor();
+        auto scissored = guard.enabled(GL_SCISSOR_TEST);
+        auto stenciled = guard.enabled(GL_STENCIL_TEST);
         if (stenciled) glGetIntegerv(GL_STENCIL_REF, &stencilRef);
         auto rect = area.value_or(Rect{0, 0, vp[0] + vp[2], vp[1] + vp[3]});
         auto w = rect.w;
         auto h = rect.h;
 
-        bool ready = false;
-        {
-            GlGuard inner;
-            ready = state.target.resize(w, h);
-            if (ready) {
-                state.target.bind();
-                state.target.clear(
-                    backdrop == Backdrop::Caller ?
-                        ccColor4F{clear[0], clear[1], clear[2], clear[3]} :
-                        ccColor4F{0.f, 0.f, 0.f, backdrop == Backdrop::Black ? 1.f : 0.f},
-                    stencilRef
-                );
-            }
+        auto ready = state.target.resize(w, h, true);
+        if (ready) {
+            state.target.bind();
+            state.target.clear(
+                backdrop == Backdrop::Caller ?
+                    ccColor4F{clear[0], clear[1], clear[2], clear[3]} :
+                    ccColor4F{0.f, 0.f, 0.f, backdrop == Backdrop::Black ? 1.f : 0.f},
+                stencilRef
+            );
         }
+        guard.restore();
         if (!ready) {
             state.view = 0;
             return visit();
@@ -358,17 +353,14 @@ namespace imeslib {
         }
 
         bool pingReady = true;
-        {
-            GlGuard inner;
-            if (chain.size() > 1) pingReady = state.pings[0].resize(w, h);
-            auto passes = chain | std::views::take(chain.size() - 1);
-            if (pingReady && std::ranges::any_of(passes, [](Pass const& pass) {
-                    return pass.step > 0;
-                }))
-                pingReady = state.pings[1].resize(w, h);
-            preparePrevs(state, chain, w, h, now);
-            if (keep) keep = state.output.resize(w, h);
-        }
+        if (chain.size() > 1) pingReady = state.pings[0].resize(w, h);
+        auto passes = chain | std::views::take(chain.size() - 1);
+        if (pingReady && std::ranges::any_of(passes, [](Pass const& pass) {
+                return pass.step > 0;
+            }))
+            pingReady = state.pings[1].resize(w, h);
+        preparePrevs(state, chain, w, h, now);
+        if (keep) keep = state.output.resize(w, h);
         if (!keep) state.view = 0;
         auto count = pingReady ? chain.size() : 1;
         auto prevOf = [&](Pass const& pass) -> Prev* {
