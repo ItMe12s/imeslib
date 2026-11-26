@@ -3,6 +3,7 @@
 #include "fx/Params.hpp"
 #include "fx/Registry.hpp"
 #include "render/Gl.hpp"
+#include "shader/Loader.hpp"
 
 #include <Geode/Geode.hpp>
 #include <Geode/modify/CCNode.hpp>
@@ -66,35 +67,58 @@ namespace imeslib {
         GLsizei h;
     };
 
+    struct Active {
+        GLuint framebuffer;
+        std::array<GLint, 4> viewport;
+        std::array<GLint, 2> offset;
+        std::array<float, 2> scale;
+    };
+
     enum class Backdrop {
         Caller,
         Black,
         Transparent
     };
 
+    enum class Upscaler {
+        Nearest,
+        Bilinear,
+        Fsr
+    };
+
 #ifdef GEODE_IS_MOBILE
     using ScissorView = CCEGLViewProtocol;
     constexpr auto scissorName = "cocos2d::CCEGLViewProtocol::setScissorInPoints";
+    constexpr auto viewportName = "cocos2d::CCEGLViewProtocol::setViewPortInPoints";
 #else
     using ScissorView = CCEGLView;
     constexpr auto scissorName = "cocos2d::CCEGLView::setScissorInPoints";
+    constexpr auto viewportName = "cocos2d::CCEGLView::setViewPortInPoints";
 #endif
 
     static bool queued = false;
     static Hook* sceneHook = nullptr;
     static Hook* gameHook = nullptr;
     static Hook* scissorHook = nullptr;
+    static Hook* viewportHook = nullptr;
     static Capture sceneCapture;
     static Capture worldCapture;
     static Capture hudCapture;
     static Capture gameCapture;
     static std::unordered_map<CCNode*, Capture> nodeCaptures;
-    static std::array<GLint, 2> scissorOffset = {};
     static std::optional<std::array<GLsizei, 2>> captureSize;
     static Program copyProgram;
     static bool copyFailed = false;
+    static bool ssaaFailed = false;
+    static bool fsrFailed = false;
     static Capture const* drawing = nullptr;
     static float worldScale = 1.f;
+    static Upscaler upscaler = Upscaler::Bilinear;
+    static float fsrStrength = 1.f;
+    static std::optional<Active> active;
+    static GLint maxTexture = 0;
+    static std::array<GLint, 2> maxViewport = {};
+    static bool clampLogged = false;
 
     // Chain
     struct Pass {
@@ -277,15 +301,52 @@ namespace imeslib {
         return copyProgram.name != 0;
     }
 
-    static void drawCopy(GLuint texture, bool transparent) {
-        auto const& builtins = copyProgram.builtins;
-        ccGLUseProgram(copyProgram.name);
+    static Program const& scaleProgram(std::string const& name, bool& failed) {
+        if (!failed) {
+            auto program = compiled(name);
+            if (program) return *program.unwrap();
+            log::error("{} program failed: {}", name, program.unwrapErr());
+            failed = true;
+        }
+        return copyProgram;
+    }
+
+    static void drawCopy(
+        Program const& program, RenderTarget const& source, GLsizei w, GLsizei h, bool transparent
+    ) {
+        auto const& builtins = program.builtins;
+        auto [sw, sh] = source.size();
+        ccGLUseProgram(program.name);
         glUniform1i(builtins.scene, 0);
         glUniform1i(builtins.input, 0);
+        glUniform2f(builtins.resolution, static_cast<float>(w), static_cast<float>(h));
+        glUniform2f(builtins.texel, 1.f / static_cast<float>(w), 1.f / static_cast<float>(h));
+        glUniform2f(builtins.sceneTexel, 1.f / static_cast<float>(sw), 1.f / static_cast<float>(sh));
         glUniform1i(builtins.transparent, transparent);
         glUniform1f(builtins.intensity, 1.f);
-        ccGLBindTexture2DN(0, texture);
+        ccGLBindTexture2DN(0, source.texture());
         drawQuad();
+    }
+
+    static void resolve(RenderTarget& source, GLsizei w, GLsizei h, bool transparent) {
+        auto [sw, sh] = source.size();
+        if (sw == w && sh == h) return drawCopy(copyProgram, source, w, h, transparent);
+        auto larger = sw >= w && sh >= h;
+        auto nearest = !larger && upscaler == Upscaler::Nearest;
+        Program const* program = &copyProgram;
+        if (larger) program = &scaleProgram("imes.imeslib/ssaa", ssaaFailed);
+        else if (upscaler == Upscaler::Fsr) {
+            program = &scaleProgram("imes.imeslib/fsr", fsrFailed);
+            if (auto strength = program->uniforms.find("strength");
+                strength != program->uniforms.end()) {
+                ccGLUseProgram(program->name);
+                glUniform1f(strength->second.location, fsrStrength);
+            }
+        }
+        ccGLBindTexture2DN(0, source.texture());
+        source.setFilter(nearest ? GL_NEAREST : GL_LINEAR, 0);
+        drawCopy(*program, source, w, h, transparent);
+        if (nearest) source.setFilter(GL_LINEAR, 0);
     }
 
     // Prev
@@ -334,13 +395,35 @@ namespace imeslib {
     }
 
     // Capture
+    static GLint scaledBy(float n, float factor) {
+        return static_cast<GLint>(std::lround(n * factor));
+    }
+
+    static std::array<GLsizei, 2> internalSize(GLsizei w, GLsizei h, float scale) {
+        if (!maxTexture) {
+            glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTexture);
+            glGetIntegerv(GL_MAX_VIEWPORT_DIMS, maxViewport.data());
+        }
+        auto fit = std::min(
+            {scale,
+             static_cast<float>(std::min(maxTexture, maxViewport[0])) / static_cast<float>(w),
+             static_cast<float>(std::min(maxTexture, maxViewport[1])) / static_cast<float>(h)}
+        );
+        if (fit < scale && !clampLogged) {
+            clampLogged = true;
+            log::warn("render scale {} exceeds the GPU limits, using {}", scale, fit);
+        }
+        return {std::max(1, scaledBy(w, fit)), std::max(1, scaledBy(h, fit))};
+    }
+
     static void capture(
         Capture& state, std::vector<Pass> const& chain, Backdrop backdrop, std::optional<Rect> area,
-        auto&& visit, bool keep = false
+        auto&& visit, bool keep = false, float scale = 1.f
     ) {
         keep = keep && copyReady();
+        if (scale != 1.f && !copyReady()) scale = 1.f;
         if (state.capturing) return visit();
-        if (chain.empty() && !keep) {
+        if (chain.empty() && !keep && scale == 1.f) {
             if (!state.pool.empty()) trimPool(state, CCDirector::get()->getTotalFrames());
             return visit();
         }
@@ -357,8 +440,20 @@ namespace imeslib {
         auto rect = area.value_or(Rect{0, 0, vp[0] + vp[2], vp[1] + vp[3]});
         auto w = rect.w;
         auto h = rect.h;
+        auto internal = scale != 1.f && w > 0 && h > 0;
+        auto inner = internal ? internalSize(w, h, scale) : std::array{w, h};
+        auto iw = inner[0];
+        auto ih = inner[1];
+        auto sx = static_cast<float>(iw) / static_cast<float>(w);
+        auto sy = static_cast<float>(ih) / static_cast<float>(h);
+        std::array<GLint, 4> view = {
+            scaledBy(vp[0] - rect.x, sx),
+            scaledBy(vp[1] - rect.y, sy),
+            scaledBy(vp[2], sx),
+            scaledBy(vp[3], sy)
+        };
 
-        auto ready = state.target.resize(w, h, true);
+        auto ready = state.target.resize(iw, ih, true);
         if (ready) {
             state.target.bind();
             state.target.clear(
@@ -375,18 +470,25 @@ namespace imeslib {
         }
 
         state.target.bind();
-        glViewport(vp[0] - rect.x, vp[1] - rect.y, vp[2], vp[3]);
-        if (area) glDisable(GL_SCISSOR_TEST);
-        auto outerSize = std::exchange(captureSize, std::array{w, h});
-        scissorOffset[0] += rect.x;
-        scissorOffset[1] += rect.y;
+        glViewport(view[0], view[1], view[2], view[3]);
+        if (area || internal) glDisable(GL_SCISSOR_TEST);
+        auto outerSize = std::exchange(captureSize, std::array{iw, ih});
+        auto outer = active.value_or(Active{0, {}, {0, 0}, {1.f, 1.f}});
+        auto outerActive = std::exchange(
+            active,
+            Active{
+                state.target.framebuffer(),
+                view,
+                {scaledBy(outer.offset[0] + rect.x, sx), scaledBy(outer.offset[1] + rect.y, sy)},
+                {outer.scale[0] * sx, outer.scale[1] * sy},
+            }
+        );
         state.capturing = true;
         visit();
         state.capturing = false;
         drawing = &state;
-        scissorOffset[0] -= rect.x;
-        scissorOffset[1] -= rect.y;
         captureSize = outerSize;
+        active = outerActive;
 
         auto now = CCDirector::get()->getTotalFrames();
         auto transparent = backdrop == Backdrop::Transparent;
@@ -405,9 +507,9 @@ namespace imeslib {
                 ccGLBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
             }
         };
-        auto publish = [&](RenderTarget const& target) {
+        auto publish = [&](RenderTarget& target) {
             toCaller();
-            drawCopy(target.texture(), transparent);
+            resolve(target, w, h, transparent);
             drawing = nullptr;
             if (!keep) return;
             state.view = target.texture();
@@ -419,11 +521,12 @@ namespace imeslib {
             return publish(state.target);
         }
 
-        preparePrevs(state, chain, w, h, now);
+        preparePrevs(state, chain, iw, ih, now);
         trimPool(state, now);
         for (auto& entry : state.pool)
             entry.busy = false;
-        if (keep) keep = state.output.resize(w, h);
+        auto routed = (keep || internal) && state.output.resize(iw, ih);
+        keep = keep && routed;
         if (!keep) state.view = 0;
         auto prevOf = [&](Pass const& pass) -> Prev* {
             auto entry = state.prevs.find({pass.index, pass.step});
@@ -470,7 +573,7 @@ namespace imeslib {
         auto tail = count - 1;
         for (size_t i = 0; i < tail; i++) {
             auto const& pass = chain[i];
-            auto size = passSize(pass, w, h);
+            auto size = passSize(pass, iw, ih);
             auto dest = prevOut(pass, now);
             if (!dest.target) {
                 auto pooled = pick(size);
@@ -490,23 +593,23 @@ namespace imeslib {
             }
         }
         auto const& last = chain[tail];
-        auto drawLast = [&] {
+        auto drawLast = [&](GLsizei lastW, GLsizei lastH) {
             drawPass(
-                last, outs, before(tail), before(last.first), prevOut(last, now + 1), w, h, transparent
+                last, outs, before(tail), before(last.first), prevOut(last, now + 1), lastW, lastH, transparent
             );
         };
         if (auto dest = prevOut(last, now); dest.target) {
             dest.target->bind();
-            drawLast();
+            drawLast(iw, ih);
             if (copyReady()) return publish(*dest.target);
         }
-        if (keep) {
+        if (routed) {
             state.output.bind();
-            drawLast();
+            drawLast(iw, ih);
             return publish(state.output);
         }
         toCaller();
-        drawLast();
+        drawLast(w, h);
         drawing = nullptr;
     }
 
@@ -635,7 +738,8 @@ namespace imeslib {
                 anyShown(holds<vfx::Game>) || anyShown(holds<vfx::Hud>) || anyView() ||
                     worldScale != 1.f
             );
-            toggle(scissorHook, !nodeCaptures.empty());
+            toggle(scissorHook, !nodeCaptures.empty() || worldScale != 1.f);
+            toggle(viewportHook, !nodeCaptures.empty() || worldScale != 1.f);
         });
     }
 
@@ -646,7 +750,9 @@ namespace imeslib {
             releaseState(state, deleteNames);
         if (deleteNames && copyProgram.name) ccGLDeleteProgram(copyProgram.name);
         copyProgram = {};
-        copyFailed = false;
+        copyFailed = ssaaFailed = fsrFailed = false;
+        maxTexture = 0;
+        maxViewport = {};
     }
 
     GLuint gameViewTexture(bool hud) {
@@ -713,7 +819,8 @@ class $modify(CaptureGame, GJBaseGameLayer) {
             imeslib::Backdrop::Black,
             std::nullopt,
             [&] {
-                if (noHud.empty() && hudOnly.empty() && !keepWorld) return GJBaseGameLayer::visit();
+                if (noHud.empty() && hudOnly.empty() && !keepWorld && imeslib::worldScale == 1.f)
+                    return GJBaseGameLayer::visit();
                 sortAllChildren();
                 std::vector<Ref<CCNode>> hud;
                 for (auto child : getChildrenExt()) {
@@ -729,7 +836,8 @@ class $modify(CaptureGame, GJBaseGameLayer) {
                     [this] {
                         GJBaseGameLayer::visit();
                     },
-                    keepWorld
+                    keepWorld,
+                    imeslib::worldScale
                 );
                 for (auto& child : hud)
                     child->setVisible(true);
@@ -755,11 +863,47 @@ class $modify(ScissorOffset, imeslib::ScissorView) {
 
     virtual void setScissorInPoints(float x, float y, float w, float h) {
         imeslib::ScissorView::setScissorInPoints(x, y, w, h);
-        auto [ox, oy] = imeslib::scissorOffset;
-        if (ox == 0 && oy == 0) return;
+        if (!imeslib::active) return;
+        auto [ox, oy] = imeslib::active->offset;
+        auto [sx, sy] = imeslib::active->scale;
+        auto scaled = sx != 1.f || sy != 1.f;
+        if (!scaled && ox == 0 && oy == 0) return;
+        GLint framebuffer = 0;
+        glGetIntegerv(GL_FRAMEBUFFER_BINDING, &framebuffer);
+        if (static_cast<GLuint>(framebuffer) != imeslib::active->framebuffer) return;
         std::array<GLint, 4> box = {};
         glGetIntegerv(GL_SCISSOR_BOX, box.data());
+        if (scaled) {
+#ifdef GEODE_IS_MOBILE
+            box = {
+                imeslib::scaledBy(box[0], sx),
+                imeslib::scaledBy(box[1], sy),
+                imeslib::scaledBy(box[2], sx),
+                imeslib::scaledBy(box[3], sy)
+            };
+#else
+            auto origin = getViewPortRect().origin;
+            box[0] -= imeslib::scaledBy(origin.x, 1.f - sx);
+            box[1] -= imeslib::scaledBy(origin.y, 1.f - sy);
+#endif
+        }
         glScissor(box[0] - ox, box[1] - oy, box[2], box[3]);
+    }
+};
+
+class $modify(ViewportRescale, imeslib::ScissorView) {
+    static void onModify(auto& self) {
+        imeslib::prepare(self, imeslib::viewportName, imeslib::viewportHook, Priority::VeryLatePost);
+    }
+
+    virtual void setViewPortInPoints(float x, float y, float w, float h) {
+        imeslib::ScissorView::setViewPortInPoints(x, y, w, h);
+        if (!imeslib::active) return;
+        GLint framebuffer = 0;
+        glGetIntegerv(GL_FRAMEBUFFER_BINDING, &framebuffer);
+        auto const& view = imeslib::active->viewport;
+        if (static_cast<GLuint>(framebuffer) == imeslib::active->framebuffer)
+            glViewport(view[0], view[1], view[2], view[3]);
     }
 };
 
@@ -771,4 +915,16 @@ $on_mod(Loaded) {
     };
     apply(Mod::get()->getSettingValue<double>("render-scale"));
     listenForSettingChanges<double>("render-scale", apply);
+    auto pick = [](std::string const& value) {
+        imeslib::upscaler = value == "Nearest" ? imeslib::Upscaler::Nearest :
+            value == "FSR 1"                   ? imeslib::Upscaler::Fsr :
+                                                 imeslib::Upscaler::Bilinear;
+    };
+    pick(Mod::get()->getSettingValue<std::string>("upscaler"));
+    listenForSettingChanges<std::string>("upscaler", pick);
+    auto blend = [](double value) {
+        imeslib::fsrStrength = static_cast<float>(value);
+    };
+    blend(Mod::get()->getSettingValue<double>("fsr-strength"));
+    listenForSettingChanges<double>("fsr-strength", blend);
 }

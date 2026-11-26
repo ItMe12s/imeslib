@@ -98,7 +98,7 @@ namespace imeslib {
     }
 
     static void addShaders(Mod* mod) {
-        if (!mod->depends(Mod::get()->getID())) return;
+        if (mod != Mod::get() && !mod->depends(Mod::get()->getID())) return;
         auto files = file::readDirectory(mod->getResourcesDir());
         if (!files) return;
         for (auto const& path : *files) {
@@ -118,7 +118,7 @@ namespace imeslib {
 // Startup
 $on_mod(Loaded) {
     for (auto mod : Loader::get()->getAllMods()) {
-        if (mod->isLoaded()) imeslib::addShaders(mod);
+        if (mod->isLoaded() || mod == Mod::get()) imeslib::addShaders(mod);
     }
     ModStateEvent()
         .listen([](ModEventType type, Mod* mod) {

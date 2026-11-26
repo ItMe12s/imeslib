@@ -23,7 +23,8 @@
 	},
 	"resources": {
 		"files": [
-			"resources/**/*.glsl"
+			"resources/**/*.glsl",
+			"resources/**/*.glsl.json"
 		]
 	},
 	"api": {
@@ -35,7 +36,7 @@
 		"render-scale": {
 			"type": "float",
 			"name": "Render Scale",
-			"description": "Below 1 renders the game world smaller and upscales it, above 1 is supersampling. HUD and menus stay native.",
+			"description": "Below 1 renders the level smaller and upscales it, above 1 is supersampling.",
 			"default": 1,
 			"min": 0.25,
 			"max": 3,
@@ -56,10 +57,11 @@
 				"FSR 1"
 			]
 		},
-		"fsr-sharpness": {
+		"fsr-strength": {
 			"type": "float",
-			"name": "FSR Sharpness",
-			"default": 0.2,
+			"name": "FSR Strength",
+			"description": "Mix between bilinear (0) and full FSR 1 edge-adaptive upscaling (1).",
+			"default": 1,
 			"min": 0,
 			"max": 1,
 			"control": {

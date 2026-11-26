@@ -81,6 +81,10 @@ namespace imeslib {
         void clear(cocos2d::ccColor4F color, GLint stencil = 0);
         GLuint texture() const;
 
+        GLuint framebuffer() const {
+            return m_framebuffer;
+        }
+
         std::array<GLsizei, 2> size() const {
             return {m_width, m_height};
         }
