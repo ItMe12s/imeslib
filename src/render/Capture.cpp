@@ -133,7 +133,8 @@ namespace imeslib {
         found.clear();
         ranked.clear();
         for (auto const& slot : slots) {
-            if (slot.alive && slot.fade > 0.f && std::ranges::any_of(slot.targets, match))
+            if (slot.alive && !slot.suppressed && slot.fade > 0.f &&
+                std::ranges::any_of(slot.targets, match))
                 found.push_back(&slot);
         }
         auto effective = [&](Slot const* slot) {
@@ -177,14 +178,14 @@ namespace imeslib {
 
     static bool anyShown(auto&& match) {
         return std::ranges::any_of(slots, [&](Slot const& slot) {
-            return slot.alive && (slot.shown || slot.fade > 0.f) &&
+            return slot.alive && !slot.suppressed && (slot.shown || slot.fade > 0.f) &&
                 std::ranges::any_of(slot.targets, match);
         });
     }
 
     static bool anyView(bool hud) {
         return std::ranges::any_of(slots, [&](Slot const& slot) {
-            return slot.alive && (slot.shown || slot.fade > 0.f) &&
+            return slot.alive && !slot.suppressed && (slot.shown || slot.fade > 0.f) &&
                 std::ranges::any_of(slot.params, [&](auto const& param) {
                        auto texture = std::get_if<vfx::Texture>(&param.second);
                        auto view = texture ? std::get_if<vfx::GameView>(texture) : nullptr;
@@ -605,7 +606,7 @@ namespace imeslib {
             queued = false;
             std::unordered_set<CCNode*> live;
             for (auto const& slot : slots) {
-                if (!slot.alive || !(slot.shown || slot.fade > 0.f)) continue;
+                if (!slot.alive || slot.suppressed || !(slot.shown || slot.fade > 0.f)) continue;
                 for (auto const& target : slot.targets) {
                     auto node = std::get_if<vfx::Node>(&target);
                     if (!node) continue;
@@ -622,7 +623,8 @@ namespace imeslib {
             auto hidden = [](PrevKey const& key, Prev const& prev) {
                 if (key.first >= slots.size()) return true;
                 auto const& slot = slots[key.first];
-                return !slot.alive || slot.gen != prev.gen || !(slot.shown || slot.fade > 0.f);
+                return !slot.alive || slot.gen != prev.gen || slot.suppressed ||
+                    !(slot.shown || slot.fade > 0.f);
             };
             for (auto state : {&sceneCapture, &worldCapture, &hudCapture, &gameCapture})
                 dropPrevs(*state, hidden);

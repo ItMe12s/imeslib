@@ -129,7 +129,8 @@ namespace imeslib {
         auto const& builtins = program.builtins;
         if (builtins.time != -1) glUniform1f(builtins.time, slot.time);
         if (builtins.delta != -1) glUniform1f(builtins.delta, slot.delta);
-        if (builtins.intensity != -1) glUniform1f(builtins.intensity, slot.fade);
+        if (builtins.intensity != -1)
+            glUniform1f(builtins.intensity, slot.suppressed ? 0.f : slot.fade);
     }
 
     // Context loss

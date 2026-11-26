@@ -85,6 +85,7 @@ namespace imeslib {
     static bool matches(Slot const& slot, Mod* caller, vfx::Filter const& filter) {
         return (filter.self && slot.owner == caller) || (filter.others && slot.owner != caller) ||
             std::ranges::contains(filter.mods, slot.owner->getID().view()) ||
+            (!slot.graph.empty() && std::ranges::contains(filter.shaders, slot.graph)) ||
             std::ranges::any_of(slot.steps, [&](std::string const& step) {
                    return std::ranges::contains(filter.shaders, step);
                });
@@ -100,6 +101,7 @@ namespace imeslib {
             });
             if (suppressed == slot.suppressed) continue;
             slot.suppressed = suppressed;
+            uploadMaterial(slot);
             changes.push_back({vfx::Fx{static_cast<uint32_t>(i + 1), slot.gen}, suppressed});
         }
         if (changes.empty()) return;
@@ -163,9 +165,11 @@ Result<imeslib::vfx::Fx> imeslib::vfx::detail::create(
     Params defaults;
     std::vector<Program const*> programs;
     std::vector<PassInfo> passes;
+    std::string graphName;
     if (std::ranges::any_of(steps, isGraph)) {
         if (steps.size() != 1) return Err("graphs can't be fx steps");
         GEODE_UNWRAP_INTO(auto graph, expandGraph(steps[0], registry.at(steps[0]).file));
+        graphName = steps[0];
         steps = std::move(graph.steps);
         programs = std::move(graph.programs);
         passes = std::move(graph.passes);
@@ -199,6 +203,7 @@ Result<imeslib::vfx::Fx> imeslib::vfx::detail::create(
         .steps = std::move(steps),
         .programs = std::move(programs),
         .passes = std::move(passes),
+        .graph = std::move(graphName),
         .owner = caller,
         .params = std::move(defaults),
         .gen = slot->gen,

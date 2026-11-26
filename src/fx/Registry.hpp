@@ -50,6 +50,7 @@ namespace imeslib {
         std::vector<std::string> steps;
         std::vector<Program const*> programs;
         std::vector<PassInfo> passes;
+        std::string graph;
         geode::Mod* owner = nullptr;
         vfx::Params params;
         std::vector<vfx::Target> targets;
