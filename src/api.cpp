@@ -78,6 +78,35 @@ namespace imeslib {
         auto const* x = std::get_if<vfx::Node>(&a);
         return !x || x->node.lock().data() == std::get<vfx::Node>(b).node.lock().data();
     }
+
+    static std::map<uint64_t, std::pair<Mod*, vfx::Filter>> suppressions;
+    static uint64_t suppressionCounter = 0;
+
+    static bool matches(Slot const& slot, Mod* caller, vfx::Filter const& filter) {
+        return (filter.self && slot.owner == caller) || (filter.others && slot.owner != caller) ||
+            std::ranges::contains(filter.mods, slot.owner->getID().view()) ||
+            std::ranges::any_of(slot.steps, [&](std::string const& step) {
+                   return std::ranges::contains(filter.shaders, step);
+               });
+    }
+
+    static void refreshSuppression() {
+        std::vector<std::pair<vfx::Fx, bool>> changes;
+        for (size_t i = 0; i < slots.size(); i++) {
+            auto& slot = slots[i];
+            if (!slot.alive) continue;
+            auto suppressed = std::ranges::any_of(suppressions, [&](auto const& entry) {
+                return matches(slot, entry.second.first, entry.second.second);
+            });
+            if (suppressed == slot.suppressed) continue;
+            slot.suppressed = suppressed;
+            changes.push_back({vfx::Fx{static_cast<uint32_t>(i + 1), slot.gen}, suppressed});
+        }
+        if (changes.empty()) return;
+        refreshCapture();
+        for (auto [fx, suppressed] : changes)
+            sendState(fx, suppressed ? vfx::State::Suppressed : vfx::State::Released);
+    }
 } // namespace imeslib
 
 // Exports
@@ -178,6 +207,7 @@ Result<imeslib::vfx::Fx> imeslib::vfx::detail::create(
         .material = std::move(material),
     };
     auto fx = Fx{static_cast<uint32_t>(slot - slots.begin() + 1), slot->gen};
+    imeslib::refreshSuppression();
     set(fx, std::move(params));
     return Ok(fx);
 }
@@ -373,4 +403,16 @@ Result<> imeslib::vfx::detail::load(Mod* caller, std::string name, File shader) 
     auto loads = entry.loads + 1;
     entry = {path, std::move(program), graph, loads};
     return Ok();
+}
+
+uint64_t imeslib::vfx::detail::suppress(Mod* caller, Filter filter) {
+    auto id = ++imeslib::suppressionCounter;
+    imeslib::suppressions.emplace(id, std::pair{caller, std::move(filter)});
+    imeslib::refreshSuppression();
+    return id;
+}
+
+void imeslib::vfx::detail::unsuppress(uint64_t id) {
+    if (!imeslib::suppressions.erase(id)) return;
+    imeslib::refreshSuppression();
 }

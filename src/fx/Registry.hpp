@@ -56,6 +56,7 @@ namespace imeslib {
         bool shown = false;
         float fade = 0.f;
         bool paused = false;
+        bool suppressed = false;
         bool persist = false;
         int priority = geode::Priority::Normal;
         std::string after;

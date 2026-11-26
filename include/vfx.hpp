@@ -10,6 +10,7 @@
 #include <initializer_list>
 #include <optional>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -169,6 +170,20 @@ namespace imeslib::vfx {
         operator Value() const;
     };
 
+    class Suppression {
+    public:
+        Suppression() = default;
+
+        explicit Suppression(uint64_t id) : m_id(id) {}
+
+        Suppression(Suppression&& other) noexcept;
+        Suppression& operator=(Suppression&& other) noexcept;
+        ~Suppression();
+
+    private:
+        uint64_t m_id = 0;
+    };
+
     // Exports
     GEODE_EVENT_EXPORT(int, apiVersion, (), ());
     GEODE_EVENT_EXPORT(std::vector<std::string>, shaders, (), ());
@@ -214,6 +229,8 @@ namespace imeslib::vfx {
             geode::Result<>, load, (geode::Mod * caller, std::string name, File file),
             (caller, name, file)
         );
+        GEODE_EVENT_EXPORT(uint64_t, suppress, (geode::Mod * caller, Filter filter), (caller, filter));
+        GEODE_EVENT_EXPORT(void, unsuppress, (uint64_t id), (id));
     } // namespace detail
 
     // Wrappers
@@ -308,6 +325,20 @@ namespace imeslib::vfx {
         return detail::getParam(*this);
     }
 
+    inline Suppression::Suppression(Suppression&& other) noexcept :
+        m_id(std::exchange(other.m_id, 0)) {}
+
+    inline Suppression& Suppression::operator=(Suppression&& other) noexcept {
+        if (this == &other) return *this;
+        if (m_id) detail::unsuppress(m_id);
+        m_id = std::exchange(other.m_id, 0);
+        return *this;
+    }
+
+    inline Suppression::~Suppression() {
+        if (m_id) detail::unsuppress(m_id);
+    }
+
     inline geode::Result<> load(std::string name, File file, geode::Mod* caller = geode::Mod::get()) {
         return detail::load(caller, std::move(name), std::move(file));
     }
@@ -326,6 +357,10 @@ namespace imeslib::vfx {
         geode::Mod* caller = geode::Mod::get()
     ) {
         return detail::play(caller, steps, std::move(target), std::move(params), duration);
+    }
+
+    inline Suppression suppress(Filter filter, geode::Mod* caller = geode::Mod::get()) {
+        return Suppression(detail::suppress(caller, std::move(filter)));
     }
 } // namespace imeslib::vfx
 

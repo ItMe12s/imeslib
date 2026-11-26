@@ -76,9 +76,10 @@ namespace imeslib {
             std::vector<vfx::Fx> expired;
             for (auto& slot : slots) {
                 if (!slot.alive) continue;
-                auto step = slot.paused ? 0.f : inGame(slot) ? game : delta;
+                auto frozen = slot.paused || slot.suppressed;
+                auto step = frozen ? 0.f : inGame(slot) ? game : delta;
                 slot.delta = step;
-                if (slot.paused) continue;
+                if (frozen) continue;
                 slot.time += step;
                 if (slot.lifetime && slot.time >= *slot.lifetime)
                     expired.push_back({static_cast<uint32_t>(&slot - slots.data() + 1), slot.gen});
