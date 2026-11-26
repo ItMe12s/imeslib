@@ -17,6 +17,7 @@ namespace imeslib {
         std::string file;
         Program program;
         bool graph = false;
+        uint32_t loads = 0;
     };
 
     struct PassInfo {
@@ -42,6 +43,7 @@ namespace imeslib {
     struct MaterialProgram {
         geode::Ref<cocos2d::CCGLProgram> cc;
         Program program;
+        uint32_t loads = 0;
     };
 
     struct Slot {

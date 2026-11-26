@@ -367,8 +367,10 @@ Result<> imeslib::vfx::detail::load(Mod* caller, std::string name, File shader) 
         GEODE_UNWRAP_INTO(program, compileFile(path, key));
     }
 
+    flushMaterials(key);
     auto& entry = registry[key];
     if (entry.program.name) ccGLDeleteProgram(entry.program.name);
-    entry = {path, std::move(program), graph};
+    auto loads = entry.loads + 1;
+    entry = {path, std::move(program), graph, loads};
     return Ok();
 }

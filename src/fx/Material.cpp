@@ -23,6 +23,8 @@ namespace imeslib {
     static std::map<std::string, std::vector<MaterialProgram>> pool;
     static std::vector<Binding> bindings;
 
+    static void dropProgram(MaterialProgram& material, bool deleteNames);
+
     static void pruneBindings() {
         std::erase_if(bindings, [](Binding const& binding) {
             return !binding.node.lock();
@@ -52,7 +54,9 @@ namespace imeslib {
             return Ok(std::move(material));
         }
         GEODE_UNWRAP_INTO(auto program, compileFile(registry.at(shader).file, shader));
-        return Ok(wrap(std::move(program)));
+        auto material = wrap(std::move(program));
+        material.loads = registry.at(shader).loads;
+        return Ok(std::move(material));
     }
 
     // Binding
@@ -108,7 +112,11 @@ namespace imeslib {
             if (auto material = std::get_if<vfx::Material>(&target))
                 restoreMaterial(fx, slot, material->node.lock().data());
         }
-        if (slot.material->program.name) pool[slot.steps[0]].push_back(std::move(*slot.material));
+        if (slot.material->program.name) {
+            if (slot.material->loads == registry.at(slot.steps[0]).loads)
+                pool[slot.steps[0]].push_back(std::move(*slot.material));
+            else dropProgram(*slot.material, true);
+        }
         slot.material.reset();
     }
 
@@ -142,6 +150,14 @@ namespace imeslib {
         pool.clear();
     }
 
+    void flushMaterials(std::string const& shader) {
+        auto found = pool.find(shader);
+        if (found == pool.end()) return;
+        for (auto& material : found->second)
+            dropProgram(material, true);
+        pool.erase(found);
+    }
+
     void rebuildMaterials() {
         for (auto& slot : slots) {
             if (!slot.alive || !slot.material) continue;
@@ -153,6 +169,7 @@ namespace imeslib {
                 slot.material->cc->m_uProgram = program.name;
                 slot.material->cc->updateUniforms();
                 slot.material->program = std::move(program);
+                slot.material->loads = registry.at(shader).loads;
                 uploadMaterial(slot);
                 continue;
             }

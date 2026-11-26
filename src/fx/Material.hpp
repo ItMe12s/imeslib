@@ -14,4 +14,5 @@ namespace imeslib {
     void uploadMaterial(Slot const& slot);
     void dropMaterials(bool deleteNames);
     void rebuildMaterials();
+    void flushMaterials(std::string const& shader);
 } // namespace imeslib
