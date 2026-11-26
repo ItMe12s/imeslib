@@ -249,6 +249,25 @@ namespace imeslib::vfx {
 - [x] Tester feedback middle trails
 - [x] Tester graph errors logs one `Err` per file
 
+## Render scale
+
+- [x] Settings `render-scale` (0.25 to 3), `upscaler` (Nearest, Bilinear, FSR 1) and `fsr-strength` (0 to 1)
+- [x] Only the world capture scales, the HUD, EditorUI and menus stay native
+- [x] `Game{hud=false}` fx run at internal size, other fx run at output size
+- [x] Resolve picks a copy, `imes.imeslib/ssaa` or the upscaler
+- [x] `imes.imeslib/ssaa` uses bilinear taps for scale above 1
+- [x] `imes.imeslib/fsr` is EASU only, no RCAS
+- [x] Size clamps to `GL_MAX_TEXTURE_SIZE` and `GL_MAX_VIEWPORT_DIMS`
+- [x] Viewport rescale hook for `CCRenderTexture::end`
+- [x] Scissor fix, desktop subtracts the origin after Geode's fix, mobile scales the box
+- [x] Corrections only apply while the capture's own framebuffer is bound
+- [x] Builtin `u_sceneTexel`
+- [x] Resources split into category folders and copied flat, lint for duplicate names
+- [x] Shader-trigger levels get no GPU saving, GD's ShaderLayer render texture is frame size
+- [ ] Tester render scale, world sharpness changes and the HUD and pause menu stay sharp
+- [ ] Tester upscaler, Nearest is blocky, Bilinear is soft and FSR 1 has sharper edges
+- [ ] Tester clipped world node keeps its place and size at every scale
+
 ## Lifetime
 
 - [x] `Game` and `Hud` targets are removed on level exit, node targets with the node
@@ -306,8 +325,6 @@ namespace imeslib::vfx {
 - [ ] Output readers earlier in the frame get last frame's output
 - [ ] Param tween sequences through `CCSequence`, `CCDelayTime` and `CCCallFunc`
 - [ ] No custom keyframe system
-- [ ] Render scale and quality as Geode settings
-- [ ] Render scale scissor fix adds the origin, android and ios (Geode covers win and mac)
 - [ ] Accessibility Geode settings for intensity, reduce flashes, disable all
 - [ ] Debug node via `devtools::registerNode` (optional `geode.devtools`, no page API)
 - [ ] Per-fx GPU timings in the debug node
