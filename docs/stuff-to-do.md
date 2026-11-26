@@ -79,12 +79,12 @@ namespace imeslib::vfx {
 - [x] `main()` mixes `u_input` and the effect output by the reserved `u_intensity`
 - [x] Middle steps of a multi-step fx run at full intensity
 - [x] Multi-step fx mix the last step with the first step's input, check tester key 6
-- [ ] GLSL ES 1.00 rules (`texture2D`, const loop bounds, no bit ops)
+- [ ] GLSL ES 1.00 rules (`texture2D`, const loop bounds, bit ops go through `imes.imeslib/bits.glsl`)
 - [x] Built-in uniforms `u_time`, `u_delta`, `u_resolution`, `u_texel`, `u_scene`, `u_input`, `u_prev`
 - [x] `u_prev` is this fx's output from the last frame on the same target
 - [x] `u_prev` texture only allocated when the shader uses it
 - [x] `#include "file.glsl"` with `#line` remap, ported from the vfxtest loader
-- [x] Stdlib `imes.imeslib/hash.glsl`, `noise`, `sdf`, `color`, `easing`, all ES 1.00 safe
+- [x] Stdlib `imes.imeslib/hash.glsl`, `noise`, `sdf`, `color`, `easing`, `bits`, all ES 1.00 safe
 - [x] Noise vendored from stegu webgl-noise (MIT), no lygia
 - [x] Sdf and cosine palette written from scratch, IQ's articles state no license
 - [x] MIT header kept in `noise.glsl`, credits in `README.md`
