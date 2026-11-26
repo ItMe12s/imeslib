@@ -31,6 +31,11 @@ namespace imeslib {
         float elapsed = 0.f;
     };
 
+    struct MaterialProgram {
+        geode::Ref<cocos2d::CCGLProgram> cc;
+        Program program;
+    };
+
     struct Slot {
         std::vector<std::string> steps;
         std::vector<Program const*> programs;
@@ -53,6 +58,7 @@ namespace imeslib {
         std::map<std::string, Sampler, std::less<>> textures;
         std::map<uint32_t, Tween> tweens;
         std::optional<Tween> fadeTween;
+        std::optional<MaterialProgram> material;
     };
 
     // Registry

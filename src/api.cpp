@@ -1,4 +1,5 @@
 #define GEODE_DEFINE_EVENT_EXPORTS
+#include "fx/Material.hpp"
 #include "fx/Params.hpp"
 #include "fx/Registry.hpp"
 #include "fx/Tween.hpp"
@@ -45,6 +46,7 @@ namespace imeslib {
     void destroyFx(vfx::Fx fx) {
         auto slot = find(fx);
         if (!slot) return;
+        releaseMaterial(fx, *slot);
         *slot = {.gen = slot->gen + 1};
         refreshCapture();
         sendState(fx, vfx::State::Destroyed);
@@ -63,6 +65,7 @@ namespace imeslib {
             if (!info.reverses) slot->fade = target;
         }
         else slot->fadeTween = Tween{slot->fade, target, info};
+        uploadMaterial(*slot);
         refreshCapture();
         if (changed) sendState(fx, shown ? vfx::State::Shown : vfx::State::Hidden);
     }
@@ -141,6 +144,14 @@ Result<imeslib::vfx::Fx> imeslib::vfx::detail::create(
         }
     }
 
+    std::optional<MaterialProgram> material;
+    if (std::ranges::any_of(programs, [](Program const* program) {
+            return program->material;
+        })) {
+        if (steps.size() != 1) return Err("material shaders can't be fx steps");
+        GEODE_UNWRAP_INTO(material, takeMaterial(steps[0]));
+    }
+
     static uint64_t counter = 0;
     auto slot = std::ranges::find(slots, false, &Slot::alive);
     if (slot == slots.end()) slot = slots.emplace(slots.end());
@@ -152,6 +163,7 @@ Result<imeslib::vfx::Fx> imeslib::vfx::detail::create(
         .gen = slot->gen,
         .alive = true,
         .created = ++counter,
+        .material = std::move(material),
     };
     auto fx = Fx{static_cast<uint32_t>(slot - slots.begin() + 1), slot->gen};
     set(fx, std::move(params));
@@ -163,6 +175,10 @@ Result<imeslib::vfx::Fx> imeslib::vfx::detail::play(
 ) {
     if (!(duration > 0.f)) return Err("play duration must be positive");
     GEODE_UNWRAP_INTO(auto fx, create(caller, std::move(steps), std::move(params)));
+    if (std::holds_alternative<Material>(target) != find(fx)->material.has_value()) {
+        imeslib::destroyFx(fx);
+        return Err("target doesn't match the shader kind");
+    }
     find(fx)->lifetime = duration;
     addTarget(fx, std::move(target));
     show(fx, {.time = 0.f});
@@ -180,6 +196,12 @@ bool imeslib::vfx::detail::isValid(Fx fx) {
 void imeslib::vfx::detail::addTarget(Fx fx, Target target) {
     auto slot = findOrWarn(fx, "addTarget");
     if (!slot) return;
+    auto material = std::get_if<Material>(&target);
+    if ((material != nullptr) != slot->material.has_value()) {
+        imeslib::warnOnce(*slot, "target doesn't match the shader kind", "addTarget");
+        return;
+    }
+    if (material && !applyMaterial(fx, *slot, material->node.lock().data())) return;
     auto match = std::ranges::find_if(slot->targets, [&](auto const& t) {
         return sameTarget(t, target);
     });
@@ -191,6 +213,8 @@ void imeslib::vfx::detail::addTarget(Fx fx, Target target) {
 void imeslib::vfx::detail::removeTarget(Fx fx, Target target) {
     auto slot = findOrWarn(fx, "removeTarget");
     if (!slot) return;
+    if (auto material = std::get_if<Material>(&target); material && slot->material)
+        restoreMaterial(fx, *slot, material->node.lock().data());
     std::erase_if(slot->targets, [&](auto const& t) {
         return sameTarget(t, target);
     });
@@ -289,6 +313,7 @@ void imeslib::vfx::detail::setParam(Param param, Value value) {
     auto texture = std::holds_alternative<Texture>(current) || std::holds_alternative<Texture>(value);
     current = std::move(value);
     if (texture) imeslib::resolveTextures(*slot);
+    uploadMaterial(*slot);
 }
 
 imeslib::vfx::Value imeslib::vfx::detail::getParam(Param param) {
@@ -315,6 +340,7 @@ void imeslib::vfx::detail::set(Fx fx, Params params) {
         else slot->params.emplace_back(std::move(key), std::move(value));
     }
     imeslib::resolveTextures(*slot);
+    uploadMaterial(*slot);
 }
 
 Result<> imeslib::vfx::detail::load(Mod* caller, std::string name, File shader) {

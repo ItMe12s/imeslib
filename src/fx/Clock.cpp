@@ -1,3 +1,4 @@
+#include "fx/Material.hpp"
 #include "fx/Registry.hpp"
 #include "fx/Tween.hpp"
 #include "render/Capture.hpp"
@@ -15,13 +16,19 @@ namespace imeslib {
     // compared only, a WeakRef would keep the layer and its get() alive into the next scene
     static GJBaseGameLayer* seenGame = nullptr;
 
+    static WeakRef<CCNode> const* nodeOf(vfx::Target const& target) {
+        if (auto node = std::get_if<vfx::Node>(&target)) return &node->node;
+        if (auto material = std::get_if<vfx::Material>(&target)) return &material->node;
+        return nullptr;
+    }
+
     static bool inGame(Slot const& slot) {
         auto game = GJBaseGameLayer::get();
         if (slot.targets.empty() || !game) return false;
         return std::ranges::all_of(slot.targets, [&](vfx::Target const& target) {
-            auto node = std::get_if<vfx::Node>(&target);
+            auto node = nodeOf(target);
             if (!node) return !std::holds_alternative<vfx::Scene>(target);
-            auto locked = node->node.lock();
+            auto locked = node->lock();
             return locked && locked->hasAncestor(game);
         });
     }
@@ -37,10 +44,10 @@ namespace imeslib {
             if (!slot.alive) continue;
             auto count = slot.targets.size();
             std::erase_if(slot.targets, [&](vfx::Target const& target) {
-                auto node = std::get_if<vfx::Node>(&target);
+                auto node = nodeOf(target);
                 if (!node)
                     return gameDied && !slot.persist && !std::holds_alternative<vfx::Scene>(target);
-                return !node->node.lock();
+                return !node->lock();
             });
             if (slot.targets.size() == count) continue;
             lost = true;
@@ -86,6 +93,9 @@ namespace imeslib {
             }
             for (auto fx : expired)
                 destroyFx(fx);
+            for (auto const& slot : slots) {
+                if (slot.alive) uploadMaterial(slot);
+            }
         }
     };
 } // namespace imeslib
