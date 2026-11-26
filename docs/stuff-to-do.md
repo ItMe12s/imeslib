@@ -289,7 +289,7 @@ namespace imeslib::vfx {
 
 ## Release
 
-- [ ] `README.md` with credits (no `about.md`), `logo.png`, `support.md`
+- [x] `README.md` with credits (no `about.md`), `logo.png`, `support.md`
 - [ ] Short docs example per feature
 
 ## More features
