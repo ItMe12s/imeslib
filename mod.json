@@ -23,12 +23,50 @@
 	},
 	"resources": {
 		"files": [
-			"resources/*.glsl"
+			"resources/**/*.glsl"
 		]
 	},
 	"api": {
 		"include": [
 			"include/vfx.hpp"
 		]
+	},
+	"settings": {
+		"render-scale": {
+			"type": "float",
+			"name": "Render Scale",
+			"description": "Below 1 renders the game world smaller and upscales it, above 1 is supersampling. HUD and menus stay native.",
+			"default": 1,
+			"min": 0.25,
+			"max": 3,
+			"control": {
+				"slider": true,
+				"slider-step": 0.05,
+				"arrow-step": 0.05
+			}
+		},
+		"upscaler": {
+			"type": "string",
+			"name": "Upscaler",
+			"description": "Filter used when Render Scale is below 1.",
+			"default": "Bilinear",
+			"one-of": [
+				"Nearest",
+				"Bilinear",
+				"FSR 1"
+			]
+		},
+		"fsr-sharpness": {
+			"type": "float",
+			"name": "FSR Sharpness",
+			"default": 0.2,
+			"min": 0,
+			"max": 1,
+			"control": {
+				"slider": true,
+				"slider-step": 0.05,
+				"arrow-step": 0.05
+			}
+		}
 	}
 }

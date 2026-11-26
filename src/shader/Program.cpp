@@ -48,6 +48,7 @@ namespace imeslib {
         "uniform float u_delta;\n"
         "uniform vec2 u_resolution;\n"
         "uniform vec2 u_texel;\n"
+        "uniform vec2 u_sceneTexel;\n"
         "uniform bool u_transparent;\n"
         "uniform float u_intensity;\n"
         "varying vec2 v_uv;\n"
@@ -104,7 +105,7 @@ namespace imeslib {
         "    gl_FragColor = color;\n"
         "}\n";
 
-    constexpr std::array<std::string_view, 9> builtinUniforms = {
+    constexpr std::array<std::string_view, 10> builtinUniforms = {
         "u_scene",
         "u_input",
         "u_prev",
@@ -112,6 +113,7 @@ namespace imeslib {
         "u_delta",
         "u_resolution",
         "u_texel",
+        "u_sceneTexel",
         "u_transparent",
         "u_intensity",
     };
@@ -364,6 +366,7 @@ namespace imeslib {
             .delta = location("u_delta"),
             .resolution = location("u_resolution"),
             .texel = location("u_texel"),
+            .sceneTexel = location("u_sceneTexel"),
             .transparent = location("u_transparent"),
             .intensity = location("u_intensity"),
         };

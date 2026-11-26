@@ -80,6 +80,11 @@ namespace imeslib {
         void bind();
         void clear(cocos2d::ccColor4F color, GLint stencil = 0);
         GLuint texture() const;
+
+        std::array<GLsizei, 2> size() const {
+            return {m_width, m_height};
+        }
+
         void setFilter(GLenum filter, GLint unit);
         void release();
         void forget();

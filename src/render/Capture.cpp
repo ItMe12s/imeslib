@@ -94,6 +94,7 @@ namespace imeslib {
     static Program copyProgram;
     static bool copyFailed = false;
     static Capture const* drawing = nullptr;
+    static float worldScale = 1.f;
 
     // Chain
     struct Pass {
@@ -255,8 +256,10 @@ namespace imeslib {
                 glUniform1i(uniform->second.location, unit++);
             }
         }
+        auto [sw, sh] = source.target->size();
         glUniform2f(builtins.resolution, static_cast<float>(w), static_cast<float>(h));
         glUniform2f(builtins.texel, 1.f / static_cast<float>(w), 1.f / static_cast<float>(h));
+        glUniform2f(builtins.sceneTexel, 1.f / static_cast<float>(sw), 1.f / static_cast<float>(sh));
         glUniform1f(builtins.time, slot.time);
         glUniform1f(builtins.delta, slot.delta);
         glUniform1i(builtins.transparent, transparent);
@@ -627,7 +630,11 @@ namespace imeslib {
             for (auto& state : nodeCaptures | std::views::values)
                 dropPrevs(state, hidden);
             toggle(sceneHook, anyShown(holds<vfx::Scene>) || !nodeCaptures.empty());
-            toggle(gameHook, anyShown(holds<vfx::Game>) || anyShown(holds<vfx::Hud>) || anyView());
+            toggle(
+                gameHook,
+                anyShown(holds<vfx::Game>) || anyShown(holds<vfx::Hud>) || anyView() ||
+                    worldScale != 1.f
+            );
             toggle(scissorHook, !nodeCaptures.empty());
         });
     }
@@ -755,3 +762,13 @@ class $modify(ScissorOffset, imeslib::ScissorView) {
         glScissor(box[0] - ox, box[1] - oy, box[2], box[3]);
     }
 };
+
+// Startup
+$on_mod(Loaded) {
+    auto apply = [](double value) {
+        imeslib::worldScale = static_cast<float>(value);
+        imeslib::refreshCapture();
+    };
+    apply(Mod::get()->getSettingValue<double>("render-scale"));
+    listenForSettingChanges<double>("render-scale", apply);
+}

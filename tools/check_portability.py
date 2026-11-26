@@ -58,6 +58,22 @@ def collect(paths):
     return sorted(found)
 
 
+def shader_names(root, files):
+    names = {}
+    for path in files:
+        if root not in path.parents:
+            continue
+        for suffix in (".glsl.json", ".fx.json", ".glsl"):
+            if path.name.endswith(suffix):
+                names.setdefault(path.name.removesuffix(suffix), set()).add(path.parent)
+                break
+    return [
+        f"{root.as_posix()}: shader name {name} is in {len(dirs)} folders, resources copy flat"
+        for name, dirs in sorted(names.items())
+        if len(dirs) > 1
+    ]
+
+
 def strip_comments(text):
     text = re.sub(
         r"/\*.*?\*/", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.DOTALL
@@ -106,6 +122,9 @@ def main():
     shaders = [p for p in files if p.suffix in SHADERS]
     prelude = args.prelude.resolve() if args.prelude else None
     platform = {p.resolve() for p in args.platform}
+
+    for root in (p for p in args.paths if p.is_dir() and p.name == "resources"):
+        failures += shader_names(root, files)
 
     for path in code:
         text = path.read_text(encoding="utf-8")

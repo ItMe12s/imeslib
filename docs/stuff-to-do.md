@@ -80,7 +80,7 @@ namespace imeslib::vfx {
 - [x] Middle steps of a multi-step fx run at full intensity
 - [x] Multi-step fx mix the last step with the first step's input, check tester key 6
 - [ ] GLSL ES 1.00 rules (`texture2D`, const loop bounds, bit ops go through `imes.imeslib/bits.glsl`)
-- [x] Built-in uniforms `u_time`, `u_delta`, `u_resolution`, `u_texel`, `u_scene`, `u_input`, `u_prev`
+- [x] Built-in uniforms `u_time`, `u_delta`, `u_resolution`, `u_texel`, `u_sceneTexel`, `u_scene`, `u_input`, `u_prev`
 - [x] `u_prev` is this pass's output from the last frame on the same target
 - [x] `u_prev` texture only allocated when the shader uses it
 - [x] `#include "file.glsl"` with `#line` remap, ported from the vfxtest loader

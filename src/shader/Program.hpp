@@ -25,6 +25,7 @@ namespace imeslib {
         GLint delta = -1;
         GLint resolution = -1;
         GLint texel = -1;
+        GLint sceneTexel = -1;
         GLint transparent = -1;
         GLint intensity = -1;
     };
