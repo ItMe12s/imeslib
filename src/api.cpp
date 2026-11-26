@@ -300,6 +300,11 @@ bool imeslib::vfx::detail::isPaused(Fx fx) {
     return slot && slot->paused;
 }
 
+bool imeslib::vfx::detail::isSuppressed(Fx fx) {
+    auto slot = find(fx);
+    return slot && slot->suppressed;
+}
+
 void imeslib::vfx::detail::setPersist(Fx fx, bool persist) {
     auto slot = findOrWarn(fx, "setPersist");
     if (!slot) return;

@@ -140,6 +140,7 @@ namespace imeslib::vfx {
         void pause() const;
         void resume() const;
         bool isPaused() const;
+        bool isSuppressed() const;
         void setPersist(bool persist = true) const;
         void setPriority(int priority = geode::Priority::Normal) const;
         void setPriorityAfter(std::string id) const;
@@ -216,6 +217,7 @@ namespace imeslib::vfx {
         GEODE_EVENT_EXPORT(void, pause, (Fx fx), (fx));
         GEODE_EVENT_EXPORT(void, resume, (Fx fx), (fx));
         GEODE_EVENT_EXPORT(bool, isPaused, (Fx fx), (fx));
+        GEODE_EVENT_EXPORT(bool, isSuppressed, (Fx fx), (fx));
         GEODE_EVENT_EXPORT(void, setPersist, (Fx fx, bool persist), (fx, persist));
         GEODE_EVENT_EXPORT(void, setPriority, (Fx fx, int priority), (fx, priority));
         GEODE_EVENT_EXPORT(void, setPriorityAfter, (Fx fx, std::string id), (fx, id));
@@ -282,6 +284,10 @@ namespace imeslib::vfx {
 
     inline bool Fx::isPaused() const {
         return detail::isPaused(*this);
+    }
+
+    inline bool Fx::isSuppressed() const {
+        return detail::isSuppressed(*this);
     }
 
     inline void Fx::setPersist(bool persist) const {

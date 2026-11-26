@@ -267,6 +267,7 @@ namespace imeslib::vfx {
 - [x] Suppressed fx are hidden with a frozen clock, resume where they were
 - [x] Tokens stack, fx stays suppressed while any token matches
 - [x] `Filter{.self = true}` suppresses the caller's own fx
+- [ ] `fx.isSuppressed()`, a fx created under a matching token starts suppressed
 
 ## Context loss
 
