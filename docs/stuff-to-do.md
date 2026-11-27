@@ -318,12 +318,12 @@ namespace imeslib::vfx {
 - [x] Resources in category folders, copied flat
 - [x] Lint for duplicate names
 - [x] Shader-trigger levels get no GPU saving (GD's ShaderLayer is frame size)
-- [ ] Tester render scale changes world sharpness
-- [ ] Tester HUD and pause menu stay sharp
-- [ ] Tester Nearest looks blocky
-- [ ] Tester Bilinear looks soft
-- [ ] Tester FSR 1 has sharper edges
-- [ ] Tester clipped world node keeps place and size at every scale
+- [x] Tester render scale changes world sharpness
+- [x] Tester HUD and pause menu stay sharp
+- [x] Tester Nearest looks blocky
+- [x] Tester Bilinear looks soft
+- [x] Tester FSR 1 has sharper edges
+- [x] Tester clipped world node keeps place and size at every scale
 
 ## Lifetime
 
