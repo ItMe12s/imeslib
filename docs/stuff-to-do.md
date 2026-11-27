@@ -53,10 +53,10 @@ namespace imeslib::vfx {
 - [x] `imeslibtester/` mod, imeslib optional
 - [x] Tester keys 1-9 and 0 toggle scenarios
 - [x] Tester `-` and `+` change page
-- [ ] Tester covers targets
-- [ ] Tester covers steps
-- [ ] Tester covers priority
-- [ ] Tester covers suppress
+- [x] Tester covers targets
+- [x] Tester covers steps
+- [x] Tester covers priority
+- [x] Tester covers suppress
 - [x] Tester covers context loss
 
 ## GL base
@@ -88,7 +88,7 @@ namespace imeslib::vfx {
 - [x] `sceneAt(uv)` samples un-premultiplied
 - [x] `main()` mixes `u_input` and output by `u_intensity`
 - [x] Middle steps run at full intensity
-- [x] Last step mixes with the first step's input (tester key 6)
+- [x] Last step mixes with the first step's input (tester "steps half fade")
 - [ ] GLSL ES 1.00 rules: `texture2D`
 - [ ] GLSL ES 1.00 rules: const loop bounds
 - [ ] GLSL ES 1.00 rules: bit ops through `imes.imeslib/bits.glsl`
