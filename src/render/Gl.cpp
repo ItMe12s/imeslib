@@ -120,7 +120,7 @@ namespace imeslib {
 
     // Render target
     bool RenderTarget::resize(GLsizei width, GLsizei height, bool stencil) {
-        if (m_broken || width <= 0 || height <= 0) return false;
+        if (width <= 0 || height <= 0 || m_failed == std::array{width, height}) return false;
         if (m_texture && width == m_width && height == m_height) return true;
         if (!m_texture) {
             glGenTextures(1, &m_texture);
@@ -157,8 +157,8 @@ namespace imeslib {
         }
         if (status != GL_FRAMEBUFFER_COMPLETE) {
             log::error("RenderTarget incomplete: status 0x{:X}, size {}x{}", status, width, height);
-            m_broken = true;
             release();
+            m_failed = {width, height};
             return false;
         }
         m_width = width;
@@ -206,6 +206,7 @@ namespace imeslib {
         m_texture = m_framebuffer = m_stencil = 0;
         m_width = m_height = 0;
         m_filter = GL_LINEAR;
+        m_failed = {};
     }
 
     // Clear texture

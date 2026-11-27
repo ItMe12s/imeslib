@@ -100,7 +100,7 @@ namespace imeslib {
         GLenum m_filter = GL_LINEAR;
         GLsizei m_width = 0;
         GLsizei m_height = 0;
-        bool m_broken = false;
+        std::array<GLsizei, 2> m_failed = {};
     };
 
     // Clear texture

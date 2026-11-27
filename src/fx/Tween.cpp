@@ -143,7 +143,7 @@ namespace imeslib {
             if (tween.elapsed >= cycle)
                 tween.elapsed = cycle + std::fmod(tween.elapsed - cycle, cycle);
         }
-        else if (tween.elapsed >= cycle * static_cast<float>(info.repeatCount + 1)) {
+        else if (tween.elapsed >= cycle * (static_cast<float>(info.repeatCount) + 1.f)) {
             target = end;
             return true;
         }

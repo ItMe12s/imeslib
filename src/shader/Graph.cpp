@@ -107,8 +107,11 @@ namespace imeslib {
         }
         if (json.contains("inputs")) {
             if (!json["inputs"].isObject()) return Err("inputs is not an object");
-            for (auto const& item : json["inputs"])
-                pass.inputs.emplace_back(item.getKey().value_or(""), item.asString().unwrapOr(""));
+            for (auto const& item : json["inputs"]) {
+                auto key = item.getKey().value_or("");
+                if (!item.isString()) return Err("input {} is not a string", key);
+                pass.inputs.emplace_back(std::move(key), item.asString().unwrapOr(""));
+            }
         }
         if (json.contains("params")) {
             if (!json["params"].isObject()) return Err("params is not an object");

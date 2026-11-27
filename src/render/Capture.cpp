@@ -571,13 +571,11 @@ namespace imeslib {
         auto toCaller = [&] {
             glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
             glViewport(rect.x, rect.y, w, h);
-            if (area) {
-                if (scissored) {
-                    glEnable(GL_SCISSOR_TEST);
-                    glScissor(scissor[0], scissor[1], scissor[2], scissor[3]);
-                }
-                if (stenciled) glEnable(GL_STENCIL_TEST);
+            if (scissored) {
+                glEnable(GL_SCISSOR_TEST);
+                glScissor(scissor[0], scissor[1], scissor[2], scissor[3]);
             }
+            if (stenciled) glEnable(GL_STENCIL_TEST);
             if (transparent) {
                 glEnable(GL_BLEND);
                 ccGLBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
@@ -594,7 +592,15 @@ namespace imeslib {
         if (chain.empty()) {
             setDrawState();
             trimPool(state, now);
-            return publish(state.target);
+            if (!keep) return publish(state.target);
+            if (!state.output.resize(iw, ih)) {
+                keep = false;
+                state.view = 0;
+                return publish(state.target);
+            }
+            state.output.bind();
+            drawCopy(copyProgram, state.target, iw, ih, transparent);
+            return publish(state.output);
         }
 
         preparePrevs(state, chain, iw, ih, now);

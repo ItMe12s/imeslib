@@ -7,8 +7,8 @@
 #include <Geode/loader/ModEvent.hpp>
 #include <Geode/utils/file.hpp>
 #include <algorithm>
+#include <cctype>
 #include <ranges>
-#include <regex>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -54,9 +54,40 @@ namespace imeslib {
         return Ok();
     }
 
+    static std::string withoutComments(std::string_view source) {
+        std::string out;
+        for (size_t i = 0; i < source.size();) {
+            auto pair = source.substr(i, 2);
+            if (pair != "//" && pair != "/*") {
+                out += source[i++];
+                continue;
+            }
+            auto end = pair == "//" ? source.find('\n', i) : source.find("*/", i + 2);
+            out += ' ';
+            if (end == std::string_view::npos) break;
+            i = pair == "//" ? end : end + 2;
+        }
+        return out;
+    }
+
     static bool definesMaterial(std::string_view source) {
-        static std::regex const pattern(R"(\bvec4\s+material\s*\()");
-        return std::regex_search(source.begin(), source.end(), pattern);
+        auto text = withoutComments(source);
+        std::string_view view = text;
+        auto isWord = [](char c) {
+            return std::isalnum(static_cast<unsigned char>(c)) || c == '_';
+        };
+        auto skipSpace = [&](size_t pos) {
+            return std::min(view.find_first_not_of(" \t\r\n\f\v", pos), view.size());
+        };
+        for (auto at = view.find("vec4"); at != std::string_view::npos;
+             at = view.find("vec4", at + 1)) {
+            if (at > 0 && isWord(view[at - 1])) continue;
+            auto pos = skipSpace(at + 4);
+            if (pos == at + 4 || !view.substr(pos).starts_with("material")) continue;
+            pos = skipSpace(pos + 8);
+            if (pos < view.size() && view[pos] == '(') return true;
+        }
+        return false;
     }
 
     Result<Program> compileFile(std::string const& filename, std::string_view shader) {
