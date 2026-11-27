@@ -10,6 +10,5 @@ vec4 effect(vec4 scene, vec2 uv) {
             sum += texture2D(u_scene, uv + offset);
         }
     }
-    vec4 color = sum / (taps.x * taps.y);
-    return u_transparent ? vec4(color.rgb / max(color.a, 0.0001), color.a) : color;
+    return straightAlpha(sum / (taps.x * taps.y));
 }

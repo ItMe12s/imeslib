@@ -29,22 +29,21 @@ float bitXor(float a, float b) {
     return bitOp(a, b, 2);
 }
 
-float bitShl(float a, float n) {
+float bitPow2(float n) {
     float p = 1.0;
     for (int i = 0; i < 24; i++) {
         if (float(i) >= n) break;
         p *= 2.0;
     }
-    return mod(a * p, 16777216.0);
+    return p;
+}
+
+float bitShl(float a, float n) {
+    return mod(a * bitPow2(n), 16777216.0);
 }
 
 float bitShr(float a, float n) {
-    float p = 1.0;
-    for (int i = 0; i < 24; i++) {
-        if (float(i) >= n) break;
-        p *= 2.0;
-    }
-    return floor(a / p);
+    return floor(a / bitPow2(n));
 }
 
 float bitAt(float a, float i) {
