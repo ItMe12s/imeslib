@@ -24,7 +24,8 @@
 	"resources": {
 		"files": [
 			"resources/**/*.glsl",
-			"resources/**/*.glsl.json"
+			"resources/**/*.glsl.json",
+			"resources/**/*.fx.json"
 		]
 	},
 	"api": {

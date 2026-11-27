@@ -393,7 +393,7 @@ namespace imeslib::vfx {
 - [x] Anchor uniforms `u_anchor`, `u_zoom`
 - [ ] ~~Music time mode~~
 - [x] Blend modes
-- [ ] God rays graph
+- [x] God rays graph
 - [ ] Steps take an optional `input` (scene or an earlier step)
 - [ ] Steps take an optional `scale`
 - [ ] Merge consecutive scene-only steps into one program

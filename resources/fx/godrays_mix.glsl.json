@@ -1,0 +1,17 @@
+{
+    "exposure": {
+        "type": "float",
+        "default": 1,
+        "min": 0,
+        "max": 4
+    },
+    "color": {
+        "type": "color",
+        "default": [
+            1,
+            1,
+            1,
+            1
+        ]
+    }
+}

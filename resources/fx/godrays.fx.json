@@ -1,0 +1,21 @@
+{
+    "passes": [
+        {
+            "name": "bright",
+            "shader": "godrays_bright",
+            "scale": 0.5
+        },
+        {
+            "name": "march",
+            "shader": "godrays_march",
+            "scale": 0.5
+        },
+        {
+            "name": "mix",
+            "shader": "godrays_mix",
+            "inputs": {
+                "u_rays": "march"
+            }
+        }
+    ]
+}
