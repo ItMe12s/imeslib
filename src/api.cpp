@@ -25,16 +25,16 @@ using namespace geode::prelude;
 namespace imeslib {
 
     // Helpers
-    static bool firstTime(uint64_t id, std::string_view a, std::string_view b = {}) {
-        static std::set<std::tuple<uint64_t, std::string, std::string>, std::less<>> seen;
-        if (seen.contains(std::tuple{id, a, b})) return false;
-        seen.emplace(id, a, b);
+    static bool firstTime(std::string_view scope, std::string_view a, std::string_view b = {}) {
+        static std::set<std::tuple<std::string, std::string, std::string>, std::less<>> seen;
+        if (seen.contains(std::tuple{scope, a, b})) return false;
+        seen.emplace(scope, a, b);
         return true;
     }
 
     static Slot* findOrWarn(vfx::Fx fx, char const* function) {
         auto slot = find(fx);
-        if (!slot && firstTime(vfx::detail::key(fx), function))
+        if (!slot && firstTime(fmt::format("#{} gen {}", fx.id, fx.gen), function))
             log::warn("{} called with an invalid fx #{} gen {}", function, fx.id, fx.gen);
         return slot;
     }
@@ -45,14 +45,10 @@ namespace imeslib {
     }
 
     void warnOnce(Slot const& slot, std::string_view what, std::string_view key) {
-        if (firstTime(slot.created, what, key))
-            log::warn(
-                "{} ({}): {} {}",
-                slot.passes | std::views::transform(&PassInfo::shader),
-                slot.owner->getID(),
-                what,
-                key
-            );
+        auto scope = fmt::format(
+            "{} ({})", slot.passes | std::views::transform(&PassInfo::shader), slot.owner->getID()
+        );
+        if (firstTime(scope, what, key)) log::warn("{}: {} {}", scope, what, key);
     }
 
     static void sendState(vfx::Fx fx, vfx::State state) {
@@ -144,6 +140,7 @@ namespace imeslib {
             .created = ++counter,
             .material = std::move(material),
         };
+        resolveTextures(*slot);
         auto fx = handleOf(*slot);
         refreshSuppression();
         vfx::detail::set(fx, std::move(params));
@@ -153,11 +150,12 @@ namespace imeslib {
     static Result<vfx::Fx> startPlay(float duration, auto&& create, vfx::Target target) {
         if (!(duration > 0.f)) return Err("play duration must be positive");
         GEODE_UNWRAP_INTO(auto fx, create());
-        if (std::holds_alternative<vfx::Material>(target) != find(fx)->material.has_value()) {
+        auto slot = find(fx);
+        if (std::holds_alternative<vfx::Material>(target) != slot->material.has_value()) {
             destroyFx(fx);
             return Err("target doesn't match the shader kind");
         }
-        find(fx)->lifetime = duration;
+        slot->lifetime = duration;
         vfx::detail::addTarget(fx, std::move(target));
         vfx::detail::show(fx, {.time = 0.f});
         return Ok(fx);
@@ -178,18 +176,15 @@ std::vector<std::string> imeslib::vfx::shaders() {
 
 imeslib::vfx::ParamInfos imeslib::vfx::info(std::string shader) {
     if (reloading) return {};
-    if (isGraph(shader)) {
-        auto graph = expandGraph(shader, registry.at(shader).file);
-        if (graph) return std::move(graph).unwrap().infos;
-        if (firstTime(0, "info", shader)) log::warn("info {}: {}", shader, graph.unwrapErr());
-        return {};
-    }
-    auto program = compiled(shader);
-    if (!program) {
-        if (firstTime(0, "info", shader)) log::warn("info {}: {}", shader, program.unwrapErr());
-        return {};
-    }
-    return (*program)->defaults;
+    auto infos = isGraph(shader) ?
+        expandGraph(shader, registry.at(shader).file).map([](Expanded graph) {
+            return std::move(graph.infos);
+        }) :
+        compiled(shader).map([](Program const* program) {
+            return program->defaults;
+        });
+    if (!infos && firstTime("info", shader)) log::warn("info {}: {}", shader, infos.unwrapErr());
+    return std::move(infos).unwrapOrDefault();
 }
 
 std::vector<std::string> imeslib::vfx::list() {
@@ -336,41 +331,33 @@ bool imeslib::vfx::detail::isSuppressed(Fx fx) {
 }
 
 void imeslib::vfx::detail::setPersist(Fx fx, bool persist) {
-    auto slot = findOrWarn(fx, "setPersist");
-    if (!slot) return;
-    slot->persist = persist;
+    if (auto slot = findOrWarn(fx, "setPersist")) slot->persist = persist;
 }
 
 void imeslib::vfx::detail::setAnchor(Fx fx, WeakRef<GameObject> obj) {
-    auto slot = findOrWarn(fx, "setAnchor");
-    if (!slot) return;
-    slot->anchor = std::move(obj);
+    if (auto slot = findOrWarn(fx, "setAnchor")) slot->anchor = std::move(obj);
 }
 
 void imeslib::vfx::detail::setBlend(Fx fx, Blend blend) {
-    auto slot = findOrWarn(fx, "setBlend");
-    if (!slot) return;
-    slot->blend = blend;
+    if (auto slot = findOrWarn(fx, "setBlend")) slot->blend = blend;
 }
 
 void imeslib::vfx::detail::setPriority(Fx fx, int priority) {
-    auto slot = findOrWarn(fx, "setPriority");
-    if (!slot) return;
-    slot->priority = priority;
+    if (auto slot = findOrWarn(fx, "setPriority")) slot->priority = priority;
 }
 
 void imeslib::vfx::detail::setPriorityAfter(Fx fx, std::string id) {
-    auto slot = findOrWarn(fx, "setPriorityAfter");
-    if (!slot) return;
-    slot->after = std::move(id);
-    slot->before.clear();
+    if (auto slot = findOrWarn(fx, "setPriorityAfter")) {
+        slot->after = std::move(id);
+        slot->before.clear();
+    }
 }
 
 void imeslib::vfx::detail::setPriorityBefore(Fx fx, std::string id) {
-    auto slot = findOrWarn(fx, "setPriorityBefore");
-    if (!slot) return;
-    slot->before = std::move(id);
-    slot->after.clear();
+    if (auto slot = findOrWarn(fx, "setPriorityBefore")) {
+        slot->before = std::move(id);
+        slot->after.clear();
+    }
 }
 
 imeslib::vfx::Param imeslib::vfx::detail::param(Fx fx, std::string key) {
@@ -417,23 +404,25 @@ imeslib::vfx::Value imeslib::vfx::detail::getParam(Param param) {
 }
 
 void imeslib::vfx::detail::tween(Param param, Value to, TweenInfo info) {
-    auto slot = paramSlot(param, "tween");
-    if (!slot) return;
-    imeslib::startTween(*slot, param.index, std::move(to), info);
+    if (auto slot = paramSlot(param, "tween"))
+        imeslib::startTween(*slot, param.index, std::move(to), info);
 }
 
 void imeslib::vfx::detail::set(Fx fx, Params params) {
     auto slot = findOrWarn(fx, "set");
     if (!slot) return;
+    auto texture = false;
     for (auto& [key, value] : params) {
+        texture |= std::holds_alternative<Texture>(value);
         auto existing = std::ranges::find(slot->params, key, &vfx::Params::value_type::first);
         if (existing != slot->params.end()) {
+            texture |= std::holds_alternative<Texture>(existing->second);
             slot->tweens.erase(static_cast<uint32_t>(existing - slot->params.begin() + 1));
             existing->second = std::move(value);
         }
         else slot->params.emplace_back(std::move(key), std::move(value));
     }
-    imeslib::resolveTextures(*slot);
+    if (texture) imeslib::resolveTextures(*slot);
     uploadMaterial(*slot);
 }
 
@@ -454,8 +443,7 @@ Result<> imeslib::vfx::detail::load(Mod* caller, std::string name, File shader) 
     flushMaterials(key);
     auto& entry = registry[key];
     if (entry.program.name) ccGLDeleteProgram(entry.program.name);
-    auto loads = entry.loads + 1;
-    entry = {path, std::move(program), graph, loads};
+    entry = {path, std::move(program), graph, entry.loads + 1};
     return Ok();
 }
 

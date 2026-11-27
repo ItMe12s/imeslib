@@ -21,20 +21,26 @@ using namespace geode::prelude;
 namespace imeslib {
 
     // Upload
+    static void setFloats(GLint location, GLint lanes, GLsizei count, GLfloat const* data) {
+        switch (lanes) {
+            case 1: glUniform1fv(location, count, data); break;
+            case 2: glUniform2fv(location, count, data); break;
+            case 3: glUniform3fv(location, count, data); break;
+            case 4: glUniform4fv(location, count, data); break;
+            default: break;
+        }
+    }
+
     static void zero(Uniform const& u) {
         static std::vector<GLfloat> floats;
         static std::vector<GLint> ints;
         static std::vector<GLint> samplers;
         auto count = static_cast<size_t>(u.size);
-        auto lanes = [&](size_t n) {
-            if (floats.size() < count * n) floats.resize(count * n);
-            return floats.data();
-        };
+        if (auto lanes = laneCount(u.type)) {
+            if (floats.size() < count * 4) floats.resize(count * 4);
+            return setFloats(u.location, lanes, u.size, floats.data());
+        }
         switch (u.type) {
-            case GL_FLOAT: glUniform1fv(u.location, u.size, lanes(1)); break;
-            case GL_FLOAT_VEC2: glUniform2fv(u.location, u.size, lanes(2)); break;
-            case GL_FLOAT_VEC3: glUniform3fv(u.location, u.size, lanes(3)); break;
-            case GL_FLOAT_VEC4: glUniform4fv(u.location, u.size, lanes(4)); break;
             case GL_BOOL:
             case GL_INT:
                 if (ints.size() < count) ints.resize(count);
@@ -68,10 +74,7 @@ namespace imeslib {
                     auto count = std::min(u.size, static_cast<GLint>(v.size() / lanes));
                     if (count < u.size) zero(u);
                     if (count <= 0) return;
-                    if (lanes == 1) glUniform1fv(u.location, count, v.data());
-                    else if (lanes == 2) glUniform2fv(u.location, count, v.data());
-                    else if (lanes == 3) glUniform3fv(u.location, count, v.data());
-                    else glUniform4fv(u.location, count, v.data());
+                    setFloats(u.location, lanes, count, v.data());
                 }
             },
             value
@@ -91,7 +94,6 @@ namespace imeslib {
                 [&](auto const& v) {
                     using T = std::decay_t<decltype(v)>;
                     if constexpr (std::is_same_v<T, Ref<CCTexture2D>>) {
-                        if (!v) return;
                         texture = v;
                     }
                     else if constexpr (std::is_same_v<T, vfx::File>) {
@@ -167,7 +169,7 @@ namespace imeslib {
         ccGLBindTexture2DN(unit, texture);
         glUniform1i(u.location, unit);
         unit++;
-        if (u.rect != -1) glUniform4fv(u.rect, 1, sampler->second.rect.data());
+        glUniform4fv(u.rect, 1, sampler->second.rect.data());
     }
 
     GLint uploadParams(Slot const& slot, Program const& program, size_t step) {

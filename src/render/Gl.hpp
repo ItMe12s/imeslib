@@ -84,7 +84,10 @@ namespace imeslib {
         bool resize(GLsizei width, GLsizei height, bool stencil = false);
         void bind();
         void clear(cocos2d::ccColor4F color, GLint stencil = 0);
-        GLuint texture() const;
+
+        GLuint texture() const {
+            return m_texture;
+        }
 
         GLuint framebuffer() const {
             return m_framebuffer;
@@ -95,8 +98,7 @@ namespace imeslib {
         }
 
         void setFilter(GLenum filter, GLint unit);
-        void release();
-        void forget();
+        void release(bool deleteNames = true);
 
     private:
         GLuint m_texture = 0;

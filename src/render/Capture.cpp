@@ -116,13 +116,12 @@ namespace imeslib {
     };
 
     static std::optional<Source> sourceOf(vfx::FxOutput const& output) {
-        if (output.id == 0 || output.id > slots.size()) return std::nullopt;
-        auto const& slot = slots[output.id - 1];
-        if (!slot.alive || slot.gen != output.gen) return std::nullopt;
-        if (!output.target && slot.targets.empty()) return std::nullopt;
-        auto state = captureOf(output.target ? *output.target : slot.targets.front());
+        auto slot = find({output.id, output.gen});
+        if (!slot) return std::nullopt;
+        if (!output.target && slot->targets.empty()) return std::nullopt;
+        auto state = captureOf(output.target ? *output.target : slot->targets.front());
         if (!state) return std::nullopt;
-        return Source{&slot, state};
+        return Source{slot, state};
     }
 
     static std::set<size_t> wantedOutputs(Capture const& state) {
@@ -367,13 +366,7 @@ namespace imeslib {
         auto stenciled = guard.enabled(GL_STENCIL_TEST);
         if (stenciled) glGetIntegerv(GL_STENCIL_REF, &stencilRef);
         auto const geometry = geometryOf(guard, area, scale);
-        auto const& rect = geometry.rect;
-        auto w = geometry.w;
-        auto h = geometry.h;
-        auto const& screen = geometry.screen;
-        auto internal = geometry.internal;
-        auto iw = geometry.iw;
-        auto ih = geometry.ih;
+        auto const& [rect, w, h, screen, internal, iw, ih, sx, sy, view] = geometry;
 
         auto ready = clearTarget(state, guard, geometry, backdrop, stencilRef);
         guard.restore();
@@ -588,19 +581,16 @@ namespace imeslib {
 
     static void releaseState(Capture& state, bool deleteNames) {
         for (auto target : {&state.target, &state.output})
-            deleteNames ? target->release() : target->forget();
+            target->release(deleteNames);
         for (auto& entry : state.pool)
-            deleteNames ? entry.target.release() : entry.target.forget();
-        state.pool.clear();
+            entry.target.release(deleteNames);
         for (auto& entry : state.kept | std::views::values)
-            deleteNames ? entry.target.release() : entry.target.forget();
-        state.kept.clear();
-        if (deleteNames)
-            dropPrevs(state, [](PrevKey const&, Prev const&) {
-                return true;
-            });
-        state.prevs.clear();
-        state.view = 0;
+            entry.target.release(deleteNames);
+        for (auto& prev : state.prevs | std::views::values) {
+            for (auto& target : prev.targets)
+                target.release(deleteNames);
+        }
+        state = {};
     }
 
     void refreshCapture() {
@@ -652,8 +642,9 @@ namespace imeslib {
                 for (auto state : {&worldCapture, &hudCapture, &gameCapture})
                     releaseState(*state, true);
             }
-            toggle(scissorHook, !nodeCaptures.empty() || worldScale != 1.f);
-            toggle(viewportHook, !nodeCaptures.empty() || worldScale != 1.f);
+            auto clip = !nodeCaptures.empty() || worldScale != 1.f;
+            toggle(scissorHook, clip);
+            toggle(viewportHook, clip);
         });
     }
 

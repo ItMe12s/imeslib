@@ -14,10 +14,6 @@ namespace imeslib {
         {GL_BLEND, GL_DEPTH_TEST, GL_STENCIL_TEST, GL_SCISSOR_TEST, GL_CULL_FACE};
 
     // State guard
-    static void setEnabled(GLenum cap, bool on) {
-        on ? glEnable(cap) : glDisable(cap);
-    }
-
     GlGuard::GlGuard() {
         glGetIntegerv(GL_CURRENT_PROGRAM, &m_program);
         glGetIntegerv(GL_ACTIVE_TEXTURE, &m_activeTexture);
@@ -113,7 +109,7 @@ namespace imeslib {
         glBlendFuncSeparate(m_srcRgb, m_dstRgb, m_srcAlpha, m_dstAlpha);
         glBlendEquationSeparate(m_eqRgb, m_eqAlpha);
         for (size_t i = 0; i < enableCaps.size(); ++i) {
-            setEnabled(enableCaps[i], m_enables[i]);
+            m_enables[i] ? glEnable(enableCaps[i]) : glDisable(enableCaps[i]);
         }
     }
 
@@ -181,10 +177,6 @@ namespace imeslib {
         glClear(GL_COLOR_BUFFER_BIT | (m_stencil ? GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT : 0));
     }
 
-    GLuint RenderTarget::texture() const {
-        return m_texture;
-    }
-
     void RenderTarget::setFilter(GLenum filter, GLint unit) {
         if (filter == m_filter) return;
         m_filter = filter;
@@ -194,18 +186,13 @@ namespace imeslib {
         glActiveTexture(GL_TEXTURE0);
     }
 
-    void RenderTarget::release() {
-        if (m_texture) ccGLDeleteTextureN(0, m_texture);
-        glDeleteFramebuffers(1, &m_framebuffer);
-        glDeleteRenderbuffers(1, &m_stencil);
-        forget();
-    }
-
-    void RenderTarget::forget() {
-        m_texture = m_framebuffer = m_stencil = 0;
-        m_width = m_height = 0;
-        m_filter = GL_LINEAR;
-        m_failed = {};
+    void RenderTarget::release(bool deleteNames) {
+        if (deleteNames) {
+            if (m_texture) ccGLDeleteTextureN(0, m_texture);
+            glDeleteFramebuffers(1, &m_framebuffer);
+            glDeleteRenderbuffers(1, &m_stencil);
+        }
+        *this = {};
     }
 
     // Clear texture

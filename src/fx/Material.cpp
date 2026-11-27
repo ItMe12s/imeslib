@@ -29,12 +29,6 @@ namespace imeslib {
         });
     }
 
-    static std::vector<Binding>::iterator findBinding(CCNode* node) {
-        return std::ranges::find_if(bindings, [&](Binding const& binding) {
-            return binding.node.lock().data() == node;
-        });
-    }
-
     // Programs
     static void dropProgram(MaterialProgram& material, bool deleteNames) {
         if (deleteNames && material.cc->m_uProgram) ccGLDeleteProgram(material.cc->m_uProgram);
@@ -57,9 +51,10 @@ namespace imeslib {
             pooled.pop_back();
             return Ok(std::move(material));
         }
-        GEODE_UNWRAP_INTO(auto program, compileFile(registry.at(shader).file, shader));
+        auto const& entry = registry.at(shader);
+        GEODE_UNWRAP_INTO(auto program, compileFile(entry.file, shader));
         auto material = wrap(std::move(program));
-        material.loads = registry.at(shader).loads;
+        material.loads = entry.loads;
         return Ok(std::move(material));
     }
 
@@ -72,7 +67,9 @@ namespace imeslib {
             warnOnce(slot, "material can't draw a batched sprite", "node");
             return false;
         }
-        auto bound = findBinding(node);
+        auto bound = std::ranges::find_if(bindings, [&](Binding const& binding) {
+            return binding.node.lock().data() == node;
+        });
         auto previous = bound == bindings.end() ? nullptr : find(bound->fx);
         auto current = node->getShaderProgram();
         auto ours = previous && previous->material && current == previous->material->cc.data();
@@ -140,7 +137,7 @@ namespace imeslib {
     // Context loss
     void dropMaterials(bool deleteNames) {
         for (auto& slot : slots) {
-            if (slot.alive && slot.material) dropProgram(*slot.material, deleteNames);
+            if (slot.material) dropProgram(*slot.material, deleteNames);
         }
         for (auto& [shader, programs] : pool) {
             for (auto& material : programs)
@@ -150,28 +147,26 @@ namespace imeslib {
     }
 
     void flushMaterials(std::string const& shader) {
-        auto found = pool.find(shader);
-        if (found == pool.end()) return;
-        for (auto& material : found->second)
-            dropProgram(material, true);
-        pool.erase(found);
+        if (auto node = pool.extract(shader)) {
+            for (auto& material : node.mapped())
+                dropProgram(material, true);
+        }
     }
 
     void rebuildMaterials() {
         for (auto& slot : slots) {
-            if (!slot.alive || !slot.material) continue;
+            if (!slot.material) continue;
             auto const& shader = slot.passes[0].shader;
             auto compiled = compileFile(registry.at(shader).file, shader);
-            if (!compiled) log::error("{}", compiled.unwrapErr());
-            auto program = std::move(compiled).unwrapOr(Program{});
-            if (program.name) {
-                slot.material->cc->m_uProgram = program.name;
+            if (compiled) {
+                slot.material->program = std::move(compiled).unwrap();
+                slot.material->cc->m_uProgram = slot.material->program.name;
                 slot.material->cc->updateUniforms();
-                slot.material->program = std::move(program);
                 slot.material->loads = registry.at(shader).loads;
                 uploadMaterial(slot);
                 continue;
             }
+            log::error("{}", compiled.unwrapErr());
             auto fx = handleOf(slot);
             for (auto const& target : slot.targets) {
                 if (auto material = std::get_if<vfx::Material>(&target))

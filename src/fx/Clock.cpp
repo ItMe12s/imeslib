@@ -4,6 +4,7 @@
 #include "render/Capture.hpp"
 
 #include <Geode/Geode.hpp>
+#include <Geode/modify/CCScheduler.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <algorithm>
 #include <vector>
@@ -78,45 +79,35 @@ namespace imeslib {
     }
 
     // Clock
-    class Clock : public CCObject {
-    public:
-        static Clock* create() {
-            auto ret = new Clock();
-            ret->autorelease();
-            return ret;
+    static void tick() {
+        reapTargets();
+        updateAnchors();
+        auto delta = std::min(CCDirector::get()->getDeltaTime(), maxDelta);
+        auto game = std::min(gameDelta, maxDelta);
+        gameDelta = 0.f;
+        std::vector<vfx::Fx> expired;
+        for (auto& slot : slots) {
+            if (!slot.alive) continue;
+            auto frozen = slot.paused || slot.suppressed;
+            auto step = frozen ? 0.f : inGame(slot) ? game : delta;
+            slot.delta = step;
+            if (frozen) continue;
+            slot.time += step;
+            if (slot.lifetime && slot.time >= *slot.lifetime) expired.push_back(handleOf(slot));
+            stepTweens(slot);
+            if (!slot.fadeTween) continue;
+            vfx::Value fade = slot.fade;
+            auto done = stepTween(*slot.fadeTween, fade, step);
+            slot.fade = std::clamp(std::get<float>(fade), 0.f, 1.f);
+            if (!done) continue;
+            slot.fadeTween.reset();
+            if (slot.fade <= 0.f) refreshCapture();
         }
-
-        // dt is scaled by time warp, the director delta is not
-        void update(float) override {
-            reapTargets();
-            updateAnchors();
-            auto delta = std::min(CCDirector::get()->getDeltaTime(), maxDelta);
-            auto game = std::min(gameDelta, maxDelta);
-            gameDelta = 0.f;
-            std::vector<vfx::Fx> expired;
-            for (auto& slot : slots) {
-                if (!slot.alive) continue;
-                auto frozen = slot.paused || slot.suppressed;
-                auto step = frozen ? 0.f : inGame(slot) ? game : delta;
-                slot.delta = step;
-                if (frozen) continue;
-                slot.time += step;
-                if (slot.lifetime && slot.time >= *slot.lifetime) expired.push_back(handleOf(slot));
-                stepTweens(slot);
-                if (!slot.fadeTween) continue;
-                vfx::Value fade = slot.fade;
-                auto done = stepTween(*slot.fadeTween, fade, step);
-                slot.fade = std::clamp(std::get<float>(fade), 0.f, 1.f);
-                if (!done) continue;
-                slot.fadeTween.reset();
-                if (slot.fade <= 0.f) refreshCapture();
-            }
-            for (auto fx : expired)
-                destroyFx(fx);
-            for (auto const& slot : slots)
-                uploadMaterial(slot);
-        }
-    };
+        for (auto fx : expired)
+            destroyFx(fx);
+        for (auto const& slot : slots)
+            uploadMaterial(slot);
+    }
 } // namespace imeslib
 
 // Hooks
@@ -124,12 +115,14 @@ class $modify(ClockGame, GJBaseGameLayer) {
     void update(float dt) {
         GJBaseGameLayer::update(dt);
         if (this != GJBaseGameLayer::get()) return;
+        // dt is scaled by time warp, the director delta is not
         imeslib::gameDelta += dt;
-        imeslib::updateAnchors();
     }
 };
 
-// Startup
-$on_mod(Loaded) {
-    CCScheduler::get()->scheduleUpdateForTarget(imeslib::Clock::create(), 0, false);
-}
+class $modify(ClockTick, CCScheduler) {
+    void update(float dt) {
+        CCScheduler::update(dt);
+        if (this == CCDirector::get()->getScheduler()) imeslib::tick();
+    }
+};

@@ -35,24 +35,18 @@ namespace imeslib {
     static void rebuildGl() {
         for (auto& [name, shader] : registry) {
             auto used = std::ranges::any_of(slots, [&](Slot const& slot) {
-                return slot.alive && std::ranges::contains(slot.passes, name, &PassInfo::shader);
+                return std::ranges::contains(slot.passes, name, &PassInfo::shader);
             });
             if (!used) continue;
             auto program = compileFile(shader.file, name);
             if (!program) log::error("{}", program.unwrapErr());
-            shader.program = std::move(program).unwrapOr(Program{});
+            shader.program = std::move(program).unwrapOrDefault();
         }
         rebuildMaterials();
     }
 
     class ContextObserver : public CCObject {
     public:
-        static ContextObserver* create() {
-            auto ret = new ContextObserver();
-            ret->autorelease();
-            return ret;
-        }
-
         void onForeground(CCObject*) {
             dropGl(false);
             rebuildGl();
@@ -62,9 +56,8 @@ namespace imeslib {
 
 // Startup
 $on_mod(Loaded) {
-    static Ref<imeslib::ContextObserver> observer = imeslib::ContextObserver::create();
     CCNotificationCenter::sharedNotificationCenter()->addObserver(
-        observer,
+        new imeslib::ContextObserver(),
         callfuncO_selector(imeslib::ContextObserver::onForeground),
         EVENT_COME_TO_FOREGROUND,
         nullptr

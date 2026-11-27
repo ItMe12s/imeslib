@@ -160,11 +160,8 @@ namespace imeslib {
     }
 
     void stepTweens(Slot& slot) {
-        for (auto it = slot.tweens.begin(); it != slot.tweens.end();) {
-            auto& [index, tween] = *it;
-            auto& target = slot.params[index - 1].second;
-            if (stepTween(tween, target, slot.delta)) it = slot.tweens.erase(it);
-            else ++it;
-        }
+        std::erase_if(slot.tweens, [&](auto& entry) {
+            return stepTween(entry.second, slot.params[entry.first - 1].second, slot.delta);
+        });
     }
 } // namespace imeslib

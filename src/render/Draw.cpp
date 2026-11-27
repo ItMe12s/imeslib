@@ -73,10 +73,8 @@ namespace imeslib {
             bindOut(inputUnit, input);
             glUniform1i(builtins.input, inputUnit);
         }
-        if (builtins.prev != -1) {
-            if (prev.target) bindOut(prevUnit, prev);
-            glUniform1i(builtins.prev, prev.target ? prevUnit : clearUnit);
-        }
+        if (prev.target) bindOut(prevUnit, prev);
+        glUniform1i(builtins.prev, prev.target ? prevUnit : clearUnit);
         if (live) {
             for (auto const& [name, step] : slot.passes[pass.step].inputs) {
                 auto uniform = pass.program->uniforms.find(name);
@@ -111,7 +109,7 @@ namespace imeslib {
         auto program = compileProgram("vec4 effect(vec4 scene, vec2 uv) {\n    return scene;\n}\n");
         if (!program) log::error("copy program failed: {}", program.unwrapErr());
         copyFailed = !program;
-        copyProgram = std::move(program).unwrapOr(Program{});
+        copyProgram = std::move(program).unwrapOrDefault();
         return copyProgram.name != 0;
     }
 

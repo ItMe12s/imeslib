@@ -64,24 +64,19 @@ namespace imeslib {
 
     std::optional<vfx::Value> defaultValue(Uniform const& u) {
         auto count = static_cast<size_t>(u.size);
+        if (count > 1) {
+            auto lanes = laneCount(u.type);
+            if (!lanes) return std::nullopt;
+            return vfx::Value(std::vector<float>(count * lanes));
+        }
         switch (u.type) {
             case GL_BOOL: return vfx::Value(false);
             case GL_INT: return vfx::Value(0);
-            case GL_FLOAT:
-                if (count == 1) return vfx::Value(0.f);
-                return vfx::Value(std::vector<float>(count));
-            case GL_FLOAT_VEC2:
-                if (count == 1) return vfx::Value(CCPoint{});
-                return vfx::Value(std::vector<float>(count * 2));
-            case GL_FLOAT_VEC3:
-                if (count == 1) return vfx::Value(std::array<float, 3>{});
-                return vfx::Value(std::vector<float>(count * 3));
-            case GL_FLOAT_VEC4:
-                if (count == 1) return vfx::Value(std::array<float, 4>{});
-                return vfx::Value(std::vector<float>(count * 4));
-            case GL_SAMPLER_2D:
-                if (count == 1) return vfx::Value(vfx::Texture{Ref<CCTexture2D>{}});
-                return std::nullopt;
+            case GL_FLOAT: return vfx::Value(0.f);
+            case GL_FLOAT_VEC2: return vfx::Value(CCPoint{});
+            case GL_FLOAT_VEC3: return vfx::Value(std::array<float, 3>{});
+            case GL_FLOAT_VEC4: return vfx::Value(std::array<float, 4>{});
+            case GL_SAMPLER_2D: return vfx::Value(vfx::Texture{Ref<CCTexture2D>{}});
             default: return std::nullopt;
         }
     }

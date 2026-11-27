@@ -19,17 +19,17 @@ namespace imeslib {
     // Passes
     static Result<> readInputs(
         std::vector<std::pair<std::string, std::string>> const& inputs, Program const& program,
-        std::vector<std::string> const& names, PassInfo& info
+        std::vector<PassInfo> const& done, PassInfo& info
     ) {
         for (auto const& [uniform, producer] : inputs) {
             auto found = program.uniforms.find(uniform);
             if (found == program.uniforms.end() || found->second.type != GL_SAMPLER_2D ||
                 found->second.size != 1)
                 return Err("input {} is not an active sampler2D", uniform);
-            auto from = std::ranges::find(names, producer);
-            if (from == names.end())
+            auto from = std::ranges::find(done, producer, &PassInfo::name);
+            if (from == done.end())
                 return Err("input {} reads {}, not an earlier pass", uniform, producer);
-            info.inputs.emplace_back(uniform, from - names.begin());
+            info.inputs.emplace_back(uniform, from - done.begin());
         }
         return Ok();
     }
@@ -52,18 +52,15 @@ namespace imeslib {
     }
 
     static Result<> readPass(
-        vfx::Pass const& pass, size_t index, bool last, std::string const& mod, Expanded& out,
-        std::vector<vfx::ParamInfos>& params
+        vfx::Pass const& pass, size_t index, size_t count, std::string const& mod, Expanded& out
     ) {
         PassInfo info{.name = std::to_string(index)};
         if (!pass.name.empty()) {
             if (pass.name.contains('.')) return Err("bad name");
             info.name = pass.name;
         }
-        std::vector<std::string> names;
-        for (auto const& done : out.passes)
-            names.push_back(done.name);
-        if (std::ranges::contains(names, info.name)) return Err("duplicate pass name");
+        if (std::ranges::contains(out.passes, info.name, &PassInfo::name))
+            return Err("duplicate pass name");
         if (pass.shader.empty()) return Err("missing shader");
         auto shader = qualify(pass.shader, mod);
         if (isGraph(shader)) return Err("graphs can't be passes");
@@ -71,15 +68,18 @@ namespace imeslib {
         if (program->material) return Err("material shaders can't be passes");
         info.scale = pass.scale;
         if (!(info.scale > 0.f && info.scale <= 1.f)) return Err("scale is outside (0, 1]");
-        if (last && info.scale != 1.f) return Err("last pass scale must be 1");
+        if (index + 1 == count && info.scale != 1.f) return Err("last pass scale must be 1");
         if (pass.nearest) info.filter = GL_NEAREST;
-        GEODE_UNWRAP(readInputs(pass.inputs, *program, names, info));
+        GEODE_UNWRAP(readInputs(pass.inputs, *program, out.passes, info));
         auto infos = program->defaults;
         GEODE_UNWRAP(readParams(pass.params, *program, info, infos));
+        for (auto& param : infos) {
+            if (count > 1) param.name = fmt::format("{}.{}", info.name, param.name);
+            out.infos.push_back(std::move(param));
+        }
         info.shader = std::move(shader);
         info.program = program;
         out.passes.push_back(std::move(info));
-        params.push_back(std::move(infos));
         return Ok();
     }
 
@@ -134,10 +134,6 @@ namespace imeslib {
         return Ok(std::move(pass));
     }
 
-    static std::string label(vfx::Pass const& pass, size_t index) {
-        return pass.name.empty() ? std::to_string(index) : pass.name;
-    }
-
     // Graph
     static std::map<std::string, Expanded> graphCache;
 
@@ -186,16 +182,11 @@ namespace imeslib {
     Result<Expanded> expandPasses(std::vector<vfx::Pass> const& passes, std::string const& mod) {
         if (passes.empty()) return Err("no passes");
         Expanded out;
-        std::vector<vfx::ParamInfos> params;
         for (size_t i = 0; i < passes.size(); i++) {
-            auto read = readPass(passes[i], i, i + 1 == passes.size(), mod, out, params);
-            if (!read) return Err("pass {}: {}", label(passes[i], i), read.unwrapErr());
-        }
-        for (size_t i = 0; i < out.passes.size(); i++) {
-            for (auto& info : params[i]) {
-                if (passes.size() > 1)
-                    info.name = fmt::format("{}.{}", out.passes[i].name, info.name);
-                out.infos.push_back(std::move(info));
+            auto read = readPass(passes[i], i, passes.size(), mod, out);
+            if (!read) {
+                auto label = passes[i].name.empty() ? std::to_string(i) : passes[i].name;
+                return Err("pass {}: {}", label, read.unwrapErr());
             }
         }
         return Ok(std::move(out));
