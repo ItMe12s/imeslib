@@ -391,21 +391,21 @@ namespace imeslib::vfx {
 - [ ] Anchor uniforms `u_anchor`, `u_zoom`
 - [ ] Music time mode
 - [ ] Blend modes
-- [ ] God rays graph (bloom and blur are in the tester)
+- [ ] God rays graph
 - [ ] Steps take an optional `input` (scene or an earlier step)
 - [ ] Steps take an optional `scale`
 - [ ] Merge consecutive scene-only steps into one program
-- [ ] Built-in pack (bloom, blur, vignette, chromatic, grayscale)
-- [ ] Write the pack from scratch, not from RobTop's GLSL
+- [ ] Built-in pack (bloom, blur, vignette, chromatic, grayscale, etc.)
+- [ ] Write the pack from scratch and def not from RobTop's GLSL
 - [ ] Fx output as a texture param
 - [ ] Fx keeps its own output texture
 - [ ] Earlier readers get last frame's output
-- [ ] Tween sequences via `CCSequence`, `CCDelayTime`, `CCCallFunc`
-- [ ] No custom keyframe system
-- [ ] Accessibility setting for intensity
-- [ ] Accessibility setting to reduce flashes
-- [ ] Accessibility setting to disable all
-- [ ] Debug node via `devtools::registerNode` (optional `geode.devtools`, no page API)
-- [ ] Per-fx GPU timings in the debug node
+- [ ] ~~Tween sequences via `CCSequence`, `CCDelayTime`, `CCCallFunc`~~
+- [ ] ~~No custom keyframe system~~
+- [ ] Accessibility setting for intensity (?)
+- [ ] Accessibility setting to reduce flashes (?)
+- [ ] Accessibility setting to disable all (?)
+- [ ] ~~Debug node via `devtools::registerNode` (optional `geode.devtools`, no page API)~~
+- [ ] ~~Per-fx GPU timings in the debug node~~
 - [ ] Move LuauAPI's `CCViewportFrame` (`src/render3d/viewport`) into imeslib
-- [ ] Luau binding
+- [ ] Luau binding (?)
