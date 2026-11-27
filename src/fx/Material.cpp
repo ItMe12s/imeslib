@@ -17,7 +17,6 @@ namespace imeslib {
     struct Binding {
         WeakRef<CCNode> node;
         vfx::Fx fx;
-        Ref<CCGLProgram> original;
     };
 
     static std::map<std::string, std::vector<MaterialProgram>> pool;
@@ -82,7 +81,7 @@ namespace imeslib {
             warnOnce(slot, "material needs the default sprite program on", "node");
             return false;
         }
-        if (bound == bindings.end()) bindings.push_back({node, fx, current});
+        if (bound == bindings.end()) bindings.push_back({node, fx});
         else {
             if (previous && previous != &slot) {
                 std::erase_if(previous->targets, [&](vfx::Target const& target) {
@@ -92,7 +91,6 @@ namespace imeslib {
                 warnOnce(slot, "material replaced another fx on", "node");
             }
             bound->fx = fx;
-            if (!ours) bound->original = current;
         }
         node->setShaderProgram(slot.material->cc.data());
         return true;
@@ -105,7 +103,9 @@ namespace imeslib {
         });
         if (bound == bindings.end()) return;
         if (node && node->getShaderProgram() == slot.material->cc.data())
-            node->setShaderProgram(bound->original.data());
+            node->setShaderProgram(
+                CCShaderCache::sharedShaderCache()->programForKey(kCCShader_PositionTextureColor)
+            );
         bindings.erase(bound);
     }
 

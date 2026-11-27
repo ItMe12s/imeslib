@@ -420,6 +420,7 @@ namespace imeslib {
         Capture& state, std::vector<Pass> const& chain, Backdrop backdrop, std::optional<Rect> area,
         auto&& visit, bool keep = false, float scale = 1.f
     ) {
+        if (reloading) return visit();
         keep = keep && copyReady();
         if (scale != 1.f && !copyReady()) scale = 1.f;
         if (state.capturing) return visit();
@@ -901,9 +902,15 @@ class $modify(ViewportRescale, imeslib::ScissorView) {
         if (!imeslib::active) return;
         GLint framebuffer = 0;
         glGetIntegerv(GL_FRAMEBUFFER_BINDING, &framebuffer);
+        if (static_cast<GLuint>(framebuffer) != imeslib::active->framebuffer) return;
         auto const& view = imeslib::active->viewport;
-        if (static_cast<GLuint>(framebuffer) == imeslib::active->framebuffer)
-            glViewport(view[0], view[1], view[2], view[3]);
+        auto size = CCDirector::get()->getWinSize();
+        glViewport(
+            view[0] + imeslib::scaledBy(x / size.width, view[2]),
+            view[1] + imeslib::scaledBy(y / size.height, view[3]),
+            imeslib::scaledBy(w / size.width, view[2]),
+            imeslib::scaledBy(h / size.height, view[3])
+        );
     }
 };
 

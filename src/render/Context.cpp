@@ -15,6 +15,8 @@ using namespace geode::prelude;
 namespace imeslib {
 
     // Context loss
+    bool reloading = false;
+
     static void dropGl(bool deleteNames) {
         releaseCapture(deleteNames);
         releaseClearTexture(deleteNames);
@@ -67,12 +69,17 @@ $on_mod(Loaded) {
 // Context hooks
 class $modify(ContextManager, GameManager) {
     void reloadAllStep2() {
-        if (m_switchModes) imeslib::dropGl(true);
+        if (m_switchModes) {
+            imeslib::reloading = true;
+            imeslib::dropGl(true);
+        }
         GameManager::reloadAllStep2();
     }
 
     void reloadAllStep5() {
         GameManager::reloadAllStep5();
-        if (m_switchModes) imeslib::rebuildGl();
+        if (!m_switchModes) return;
+        imeslib::rebuildGl();
+        imeslib::reloading = false;
     }
 };

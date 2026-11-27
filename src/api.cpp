@@ -116,6 +116,7 @@ std::vector<std::string> imeslib::vfx::shaders() {
 }
 
 imeslib::vfx::ParamInfos imeslib::vfx::info(std::string shader) {
+    if (reloading) return {};
     if (isGraph(shader)) {
         auto graph = expandGraph(shader, registry.at(shader).file);
         if (graph) return std::move(graph).unwrap().infos;
@@ -153,6 +154,7 @@ std::vector<std::string> imeslib::vfx::list() {
 Result<imeslib::vfx::Fx> imeslib::vfx::detail::create(
     Mod* caller, std::vector<std::string> steps, Params params
 ) {
+    if (reloading) return Err("GL context is reloading");
     if (steps.empty()) return Err("fx needs at least one shader");
     Params defaults;
     std::vector<Program const*> programs;
@@ -388,6 +390,7 @@ void imeslib::vfx::detail::set(Fx fx, Params params) {
 }
 
 Result<> imeslib::vfx::detail::load(Mod* caller, std::string name, File shader) {
+    if (reloading) return Err("GL context is reloading");
     auto path = shader.path.string();
     auto key = fmt::format("{}/{}", caller->getID(), name);
     auto graph = path.ends_with(".fx.json");

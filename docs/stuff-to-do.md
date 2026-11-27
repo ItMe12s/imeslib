@@ -57,7 +57,7 @@ namespace imeslib::vfx {
 - [ ] Tester covers steps
 - [ ] Tester covers priority
 - [ ] Tester covers suppress
-- [ ] Tester covers context loss
+- [x] Tester covers context loss
 
 ## GL base
 
@@ -246,6 +246,7 @@ namespace imeslib::vfx {
 - [x] Batched sprites rejected
 - [x] One material per node, a second replaces it and logs
 - [x] Restore only if the node still has our program
+- [x] Restore to the current stock program, never keep the old one
 - [x] Children draw normally
 - [x] `discard` ignores fade, return `vec4(0.0)`
 - [x] Wrong target kind logs once
@@ -253,7 +254,7 @@ namespace imeslib::vfx {
 - [x] Material shaders can't be steps
 - [x] `vec2[]` and `vec3[]` from `std::vector<float>`
 - [x] Context loss resets programs in place
-- [ ] Tester material fullscreen toggle
+- [x] Tester material fullscreen toggle
 
 ## Pass graphs
 
@@ -308,6 +309,8 @@ namespace imeslib::vfx {
 - [x] `fsr` is EASU only, no RCAS
 - [x] Clamp to `GL_MAX_TEXTURE_SIZE` and `GL_MAX_VIEWPORT_DIMS`
 - [x] Viewport rescale hook on `CCRenderTexture::end`
+- [x] Viewport hook maps its args into the capture view
+- [x] Hooks query the bound framebuffer, no cache
 - [x] Desktop scissor subtracts origin after Geode's fix
 - [x] Mobile scissor scales the box
 - [x] Fixes only while our framebuffer is bound
@@ -354,7 +357,9 @@ namespace imeslib::vfx {
 ## Context loss
 
 - [x] Desktop frees targets and programs in a `reloadAllStep2` pre-hook
-- [x] Nothing draws from step 2 to 5, every program is 0
+- [x] Nothing draws or allocates from step 2 to 5 (`reloading` flag)
+- [x] `create`, `play` and `load` return `Err` from step 2 to 5
+- [x] `info` returns empty from step 2 to 5
 - [x] Desktop rebuilds in a `reloadAllStep5` post-hook
 - [x] Rebuild runs after Geode restores search paths
 - [x] Rebuild recompiles shaders of live fx
