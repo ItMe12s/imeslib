@@ -4,6 +4,7 @@
 #include "fx/Slot.hpp"
 #include "render/Capture.hpp"
 #include "render/Gl.hpp"
+#include "shader/Graph.hpp"
 #include "shader/Loader.hpp"
 #include "shader/Registry.hpp"
 
@@ -21,6 +22,7 @@ namespace imeslib {
     bool reloading = false;
 
     static void dropGl(bool deleteNames) {
+        clearGraphCache();
         releaseCapture(deleteNames);
         releaseClearTexture(deleteNames);
         for (auto& [name, shader] : registry) {

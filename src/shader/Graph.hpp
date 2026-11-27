@@ -23,6 +23,7 @@ namespace imeslib {
         vfx::ParamInfos infos;
     };
 
+    void clearGraphCache();
     geode::Result<Expanded> expandGraph(std::string const& name, std::string const& file);
     geode::Result<Expanded> expandPasses(std::vector<vfx::Pass> const& passes, std::string const& mod);
 } // namespace imeslib

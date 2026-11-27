@@ -50,10 +50,12 @@ class $modify(CaptureNode, CCNode) {
 
     void visit() {
         if (!isVisible()) return CCNode::visit();
-        if (auto node = imeslib::nodeCaptures.find(this); node != imeslib::nodeCaptures.end()) {
-            return imeslib::visitNode(this, node->second, [this] {
-                CCNode::visit();
-            });
+        if (!imeslib::nodeCaptures.empty()) {
+            if (auto node = imeslib::nodeCaptures.find(this); node != imeslib::nodeCaptures.end()) {
+                return imeslib::visitNode(this, node->second, [this] {
+                    CCNode::visit();
+                });
+            }
         }
         if (static_cast<CCNode*>(this) != CCDirector::get()->getRunningScene())
             return CCNode::visit();

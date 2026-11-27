@@ -645,12 +645,16 @@ namespace imeslib {
                 dropPrevs(state, hidden);
                 dropKept(state);
             }
-            toggle(sceneHook, anyShown(holds<vfx::Scene>) || !nodeCaptures.empty());
-            toggle(
-                gameHook,
-                anyShown(holds<vfx::Game>) || anyShown(holds<vfx::Hud>) || anyView() ||
-                    worldScale != 1.f
-            );
+            auto sceneOn = anyShown(holds<vfx::Scene>) || !nodeCaptures.empty();
+            auto gameOn = anyShown(holds<vfx::Game>) || anyShown(holds<vfx::Hud>) || anyView() ||
+                worldScale != 1.f;
+            toggle(sceneHook, sceneOn);
+            toggle(gameHook, gameOn);
+            if (!sceneOn) releaseState(sceneCapture, true);
+            if (!gameOn) {
+                for (auto state : {&worldCapture, &hudCapture, &gameCapture})
+                    releaseState(*state, true);
+            }
             toggle(scissorHook, !nodeCaptures.empty() || worldScale != 1.f);
             toggle(viewportHook, !nodeCaptures.empty() || worldScale != 1.f);
         });

@@ -7,6 +7,7 @@
 
 #include <Geode/Geode.hpp>
 #include <algorithm>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -137,7 +138,13 @@ namespace imeslib {
     }
 
     // Graph
-    Result<Expanded> expandGraph(std::string const& name, std::string const& file) {
+    static std::map<std::string, Expanded> graphCache;
+
+    void clearGraphCache() {
+        graphCache.clear();
+    }
+
+    static Result<Expanded> readGraph(std::string const& name, std::string const& file) {
         auto path = CCFileUtils::get()->fullPathForFilename(file.c_str(), true);
         GEODE_UNWRAP_INTO(auto json, readJsonFile(path));
         if (!json.isObject()) return Err("{}: root is not an object", path);
@@ -160,6 +167,19 @@ namespace imeslib {
         return expandPasses(passes, mod).mapErr([&](auto const& e) {
             return fmt::format("{}: {}", path, e);
         });
+    }
+
+    Result<Expanded> expandGraph(std::string const& name, std::string const& file) {
+        auto cached = graphCache.find(name);
+        if (cached != graphCache.end()) {
+            for (auto const& pass : cached->second.passes) {
+                if (pass.program->name == 0) GEODE_UNWRAP(compiled(pass.shader));
+            }
+            return Ok(cached->second);
+        }
+        GEODE_UNWRAP_INTO(auto graph, readGraph(name, file));
+        graphCache[name] = graph;
+        return Ok(std::move(graph));
     }
 
     Result<Expanded> expandPasses(std::vector<vfx::Pass> const& passes, std::string const& mod) {

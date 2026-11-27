@@ -12,9 +12,12 @@
 #include "vfx.hpp"
 
 #include <algorithm>
+#include <functional>
 #include <ranges>
 #include <set>
+#include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 
 using namespace geode::prelude;
@@ -22,14 +25,16 @@ using namespace geode::prelude;
 namespace imeslib {
 
     // Helpers
-    static bool firstTime(std::string id) {
-        static std::set<std::string, std::less<>> seen;
-        return seen.insert(std::move(id)).second;
+    static bool firstTime(uint64_t id, std::string_view a, std::string_view b = {}) {
+        static std::set<std::tuple<uint64_t, std::string, std::string>, std::less<>> seen;
+        if (seen.contains(std::tuple{id, a, b})) return false;
+        seen.emplace(id, a, b);
+        return true;
     }
 
     static Slot* findOrWarn(vfx::Fx fx, char const* function) {
         auto slot = find(fx);
-        if (!slot && firstTime(fmt::format("{} {} {}", function, fx.id, fx.gen)))
+        if (!slot && firstTime(vfx::detail::key(fx), function))
             log::warn("{} called with an invalid fx #{} gen {}", function, fx.id, fx.gen);
         return slot;
     }
@@ -40,7 +45,7 @@ namespace imeslib {
     }
 
     void warnOnce(Slot const& slot, std::string_view what, std::string_view key) {
-        if (firstTime(fmt::format("{} {} {}", slot.created, what, key)))
+        if (firstTime(slot.created, what, key))
             log::warn(
                 "{} ({}): {} {}",
                 slot.passes | std::views::transform(&PassInfo::shader),
@@ -176,14 +181,12 @@ imeslib::vfx::ParamInfos imeslib::vfx::info(std::string shader) {
     if (isGraph(shader)) {
         auto graph = expandGraph(shader, registry.at(shader).file);
         if (graph) return std::move(graph).unwrap().infos;
-        if (firstTime(fmt::format("info {}", shader)))
-            log::warn("info {}: {}", shader, graph.unwrapErr());
+        if (firstTime(0, "info", shader)) log::warn("info {}: {}", shader, graph.unwrapErr());
         return {};
     }
     auto program = compiled(shader);
     if (!program) {
-        if (firstTime(fmt::format("info {}", shader)))
-            log::warn("info {}: {}", shader, program.unwrapErr());
+        if (firstTime(0, "info", shader)) log::warn("info {}: {}", shader, program.unwrapErr());
         return {};
     }
     return (*program)->defaults;
@@ -436,6 +439,7 @@ void imeslib::vfx::detail::set(Fx fx, Params params) {
 
 Result<> imeslib::vfx::detail::load(Mod* caller, std::string name, File shader) {
     if (reloading) return Err("GL context is reloading");
+    clearGraphCache();
     auto path = shader.path.string();
     auto key = fmt::format("{}/{}", caller->getID(), name);
     auto graph = path.ends_with(".fx.json");
