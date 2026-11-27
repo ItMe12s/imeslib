@@ -32,10 +32,11 @@ namespace imeslib {
         slot.zoom = 1.f;
         auto object = slot.anchor.lock();
         auto game = GJBaseGameLayer::get();
-        if (!object || !game || !object->getParent()) return;
+        if (!object || !game) return;
         auto size = CCDirector::get()->getWinSize();
         auto center = CCPoint(size) * 0.5f;
-        auto point = object->getParent()->convertToWorldSpace(object->getPosition());
+        auto space = object->getParent() ? object->getParent() : game->m_objectLayer;
+        auto point = space->convertToWorldSpace(object->getPosition());
         auto radians = CC_DEGREES_TO_RADIANS(game->m_gameState.m_cameraAngle);
         slot.anchorUv = point.rotateByAngle(center, -radians) / CCPoint(size);
         slot.zoom = std::abs(game->m_objectLayer->getScaleY());

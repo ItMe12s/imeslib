@@ -26,6 +26,9 @@ namespace imeslib::vfx {
     using Value = std::variant<bool, int, float, CCPoint, std::array<float, 3>, std::array<float, 4>,
                                ccColor4F, std::vector<float>, Texture>;
     using Params = std::vector<std::pair<std::string, Value>>;
+    struct Pass { std::string name; std::string shader; float scale = 1.f;
+                  std::vector<std::pair<std::string, std::string>> inputs; Params params;
+                  bool nearest = false; };
     struct Game { bool hud = false; };
     struct Scene {};
     struct Node { WeakRef<CCNode> node; float padding = 0.f; };
@@ -169,7 +172,7 @@ namespace imeslib::vfx {
 ## Fx
 
 - [x] `Fx::create(shader, params) -> Result<Fx>`
-- [x] `Fx::create(std::vector<Pass>, params)` builds a C++ graph
+- [x] `Fx::create({{.shader = "a"}, {.shader = "b", .scale = 0.5f}}, params)` builds a C++ graph
 - [x] Each pass reads the previous output
 - [x] Passes show, hide and fade together
 - [x] Passes suppress together

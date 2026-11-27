@@ -252,9 +252,8 @@ namespace imeslib {
         return Source{&slot, state};
     }
 
-    static std::set<size_t> const& wantedOutputs(Capture const& state) {
-        static std::set<size_t> wanted;
-        wanted.clear();
+    static std::set<size_t> wantedOutputs(Capture const& state) {
+        std::set<size_t> wanted;
         for (auto const& reader : slots) {
             if (!isActive(reader)) continue;
             for (auto const& sampler : reader.textures | std::views::values) {
@@ -410,8 +409,10 @@ namespace imeslib {
     static void dropPrevs(Capture& state, auto&& stale) {
         std::erase_if(state.prevs, [&](auto& entry) {
             if (!stale(entry.first, entry.second)) return false;
-            for (auto& target : entry.second.targets)
+            for (auto& target : entry.second.targets) {
+                if (state.view == target.texture()) state.view = 0;
                 target.release();
+            }
             return true;
         });
     }
@@ -644,7 +645,7 @@ namespace imeslib {
             return entry;
         };
 
-        auto const& wanted = wantedOutputs(state);
+        auto wanted = wantedOutputs(state);
         auto isKept = [&](Pass const& pass) {
             return pass.last && pass.live() && wanted.contains(pass.index);
         };
@@ -847,7 +848,7 @@ namespace imeslib {
                 return slot.gen != prev.gen || !isActive(slot);
             };
             auto dropKept = [](Capture& state) {
-                auto const& wanted = wantedOutputs(state);
+                auto wanted = wantedOutputs(state);
                 std::erase_if(state.kept, [&](auto& entry) {
                     auto const& slot = slots[entry.first];
                     auto stale = !wanted.contains(entry.first) || slot.gen != entry.second.gen ||
