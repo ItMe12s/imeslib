@@ -311,6 +311,12 @@ void imeslib::vfx::detail::setAnchor(Fx fx, WeakRef<GameObject> obj) {
     slot->anchor = std::move(obj);
 }
 
+void imeslib::vfx::detail::setBlend(Fx fx, Blend blend) {
+    auto slot = findOrWarn(fx, "setBlend");
+    if (!slot) return;
+    slot->blend = blend;
+}
+
 void imeslib::vfx::detail::setPriority(Fx fx, int priority) {
     auto slot = findOrWarn(fx, "setPriority");
     if (!slot) return;

@@ -62,6 +62,7 @@ namespace imeslib {
         bool paused = false;
         bool suppressed = false;
         bool persist = false;
+        vfx::Blend blend = vfx::Blend::Normal;
         int priority = geode::Priority::Normal;
         std::string after;
         std::string before;

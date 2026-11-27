@@ -32,6 +32,8 @@ namespace imeslib::vfx {
     using Target = std::variant<Game, Scene, Node, Hud, Material>;
     enum class EasingStyle { Linear, Sine, Back, Quad, Quart, Quint, Bounce, Elastic, Exponential, Circular, Cubic };
     enum class EasingDirection { In, Out, InOut };
+    enum class Blend { Normal, Add, Multiply, Screen, Overlay, Lighten, Darken, Subtract, Difference,
+                       SoftLight, ColorDodge, HardLight, Color };
     struct TweenInfo { float time = 1.f; EasingStyle style = EasingStyle::Quad;
                        EasingDirection direction = EasingDirection::Out;
                        int repeatCount = 0; bool reverses = false; float delay = 0.f; };
@@ -390,7 +392,7 @@ namespace imeslib::vfx {
 - [x] Anchor to `GameObject` / `PlayerObject`
 - [x] Anchor uniforms `u_anchor`, `u_zoom`
 - [ ] ~~Music time mode~~
-- [ ] Blend modes
+- [x] Blend modes
 - [ ] God rays graph
 - [ ] Steps take an optional `input` (scene or an earlier step)
 - [ ] Steps take an optional `scale`

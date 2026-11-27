@@ -103,6 +103,22 @@ namespace imeslib::vfx {
         std::vector<std::string> mods, shaders;
     };
 
+    enum class Blend {
+        Normal,
+        Add,
+        Multiply,
+        Screen,
+        Overlay,
+        Lighten,
+        Darken,
+        Subtract,
+        Difference,
+        SoftLight,
+        ColorDodge,
+        HardLight,
+        Color
+    };
+
     enum class State {
         Shown,
         Hidden,
@@ -144,6 +160,7 @@ namespace imeslib::vfx {
         bool isSuppressed() const;
         void setPersist(bool persist = true) const;
         void setAnchor(geode::WeakRef<GameObject> obj) const;
+        void setBlend(Blend blend) const;
         void setPriority(int priority = geode::Priority::Normal) const;
         void setPriorityAfter(std::string id) const;
         void setPriorityBefore(std::string id) const;
@@ -222,6 +239,7 @@ namespace imeslib::vfx {
         GEODE_EVENT_EXPORT(bool, isSuppressed, (Fx fx), (fx));
         GEODE_EVENT_EXPORT(void, setPersist, (Fx fx, bool persist), (fx, persist));
         GEODE_EVENT_EXPORT(void, setAnchor, (Fx fx, geode::WeakRef<GameObject> obj), (fx, obj));
+        GEODE_EVENT_EXPORT(void, setBlend, (Fx fx, Blend blend), (fx, blend));
         GEODE_EVENT_EXPORT(void, setPriority, (Fx fx, int priority), (fx, priority));
         GEODE_EVENT_EXPORT(void, setPriorityAfter, (Fx fx, std::string id), (fx, id));
         GEODE_EVENT_EXPORT(void, setPriorityBefore, (Fx fx, std::string id), (fx, id));
@@ -299,6 +317,10 @@ namespace imeslib::vfx {
 
     inline void Fx::setAnchor(geode::WeakRef<GameObject> obj) const {
         detail::setAnchor(*this, std::move(obj));
+    }
+
+    inline void Fx::setBlend(Blend blend) const {
+        detail::setBlend(*this, blend);
     }
 
     inline void Fx::setPriority(int priority) const {

@@ -53,6 +53,7 @@ namespace imeslib {
         "uniform float u_intensity;\n"
         "uniform vec2 u_anchor;\n"
         "uniform float u_zoom;\n"
+        "uniform int u_blend;\n"
         "varying vec2 v_uv;\n"
         "vec4 sceneAt(vec2 uv) {\n"
         "    vec4 c = texture2D(u_scene, uv);\n"
@@ -70,7 +71,39 @@ namespace imeslib {
         "    vec4 source = texture2D(u_input, v_uv);\n"
         "    if (u_transparent) source = vec4(source.rgb / max(source.a, 0.0001), source.a);\n"
         "    vec4 color = source;\n"
-        "    if (u_intensity > 0.0) color = mix(source, effect(scene, v_uv), u_intensity);\n"
+        "    if (u_intensity > 0.0) {\n"
+        "        vec4 e = effect(scene, v_uv);\n"
+        "        vec3 s = source.rgb;\n"
+        "        vec3 rgb = e.rgb;\n"
+        "        if (u_blend == 1) rgb = min(s + e.rgb, 1.0);\n"
+        "        if (u_blend == 2) rgb = s * e.rgb;\n"
+        "        if (u_blend == 3) rgb = 1.0 - (1.0 - s) * (1.0 - e.rgb);\n"
+        "        if (u_blend == 4) rgb = mix(2.0 * s * e.rgb, 1.0 - 2.0 * (1.0 - s) * (1.0 - "
+        "e.rgb), step(0.5, s));\n"
+        "        if (u_blend == 5) rgb = max(s, e.rgb);\n"
+        "        if (u_blend == 6) rgb = min(s, e.rgb);\n"
+        "        if (u_blend == 7) rgb = max(s - e.rgb, 0.0);\n"
+        "        if (u_blend == 8) rgb = abs(s - e.rgb);\n"
+        "        if (u_blend == 9) {\n"
+        "            vec3 d = mix(((16.0 * s - 12.0) * s + 4.0) * s, sqrt(s), step(0.25, s));\n"
+        "            rgb = mix(s - (1.0 - 2.0 * e.rgb) * s * (1.0 - s), s + (2.0 * e.rgb - 1.0) * "
+        "(d - s), step(0.5, e.rgb));\n"
+        "        }\n"
+        "        if (u_blend == 10) rgb = mix(min(s / max(1.0 - e.rgb, 0.0001), 1.0), vec3(0.0), "
+        "step(s, vec3(0.0)));\n"
+        "        if (u_blend == 11) rgb = mix(2.0 * s * e.rgb, 1.0 - 2.0 * (1.0 - s) * (1.0 - "
+        "e.rgb), step(0.5, e.rgb));\n"
+        "        if (u_blend == 12) {\n"
+        "            vec3 w = vec3(0.3, 0.59, 0.11);\n"
+        "            rgb = e.rgb + dot(s - e.rgb, w);\n"
+        "            float l = dot(rgb, w);\n"
+        "            float n = min(min(rgb.r, rgb.g), rgb.b);\n"
+        "            float x = max(max(rgb.r, rgb.g), rgb.b);\n"
+        "            if (n < 0.0) rgb = l + (rgb - l) * l / (l - n);\n"
+        "            if (x > 1.0) rgb = l + (rgb - l) * (1.0 - l) / (x - l);\n"
+        "        }\n"
+        "        color = mix(source, vec4(rgb, e.a), u_intensity);\n"
+        "    }\n"
         "    gl_FragColor = u_transparent ? vec4(color.rgb * color.a, color.a) : color;\n"
         "}\n";
 
@@ -107,7 +140,7 @@ namespace imeslib {
         "    gl_FragColor = color;\n"
         "}\n";
 
-    constexpr std::array<std::string_view, 12> builtinUniforms = {
+    constexpr std::array<std::string_view, 13> builtinUniforms = {
         "u_scene",
         "u_input",
         "u_prev",
@@ -120,6 +153,7 @@ namespace imeslib {
         "u_intensity",
         "u_anchor",
         "u_zoom",
+        "u_blend",
     };
 
     // Compile helpers
@@ -375,6 +409,7 @@ namespace imeslib {
             .intensity = location("u_intensity"),
             .anchor = location("u_anchor"),
             .zoom = location("u_zoom"),
+            .blend = location("u_blend"),
         };
         if (auto limits = checkLimits(uniforms, builtins.prev != -1, material); !limits) {
             ccGLDeleteProgram(program);

@@ -288,6 +288,7 @@ namespace imeslib {
         glUniform1f(builtins.delta, slot.delta);
         glUniform1i(builtins.transparent, transparent);
         glUniform1f(builtins.intensity, !live ? 0.f : pass.last ? slot.fade : 1.f);
+        glUniform1i(builtins.blend, pass.last ? static_cast<int>(slot.blend) : 0);
         glUniform2f(
             builtins.anchor,
             slot.anchorUv.x * screen[2] + screen[0],
@@ -330,6 +331,7 @@ namespace imeslib {
         glUniform2f(builtins.sceneTexel, 1.f / static_cast<float>(sw), 1.f / static_cast<float>(sh));
         glUniform1i(builtins.transparent, transparent);
         glUniform1f(builtins.intensity, 1.f);
+        glUniform1i(builtins.blend, 0);
         ccGLBindTexture2DN(0, source.texture());
         drawQuad();
     }
