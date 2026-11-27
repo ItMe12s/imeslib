@@ -20,7 +20,9 @@ namespace imeslib::vfx {
     struct Frame { std::string name; };
     struct File { asp::fs::Path path; };
     struct GameView { bool hud = false; };
-    using Texture = std::variant<Ref<CCTexture2D>, Frame, File, GameView>;
+    struct FxOutput { uint32_t id = 0; uint32_t gen = 0; std::optional<Target> target;
+                      explicit FxOutput(Fx fx, std::optional<Target> target = std::nullopt); };
+    using Texture = std::variant<Ref<CCTexture2D>, Frame, File, GameView, FxOutput>;
     using Value = std::variant<bool, int, float, CCPoint, std::array<float, 3>, std::array<float, 4>,
                                ccColor4F, std::vector<float>, Texture>;
     using Params = std::vector<std::pair<std::string, Value>>;
@@ -56,7 +58,7 @@ namespace imeslib::vfx {
 - [x] Tester keys 1-9 and 0 toggle scenarios
 - [x] Tester `-` and `+` change page
 - [x] Tester covers targets
-- [x] Tester covers steps
+- [x] Tester covers passes
 - [x] Tester covers priority
 - [x] Tester covers suppress
 - [x] Tester covers context loss
@@ -89,8 +91,8 @@ namespace imeslib::vfx {
 - [x] `Node` and `Hud` un-premultiply around `effect()`
 - [x] `sceneAt(uv)` samples un-premultiplied
 - [x] `main()` mixes `u_input` and output by `u_intensity`
-- [x] Middle steps run at full intensity
-- [x] Last step mixes with the first step's input (tester "steps half fade")
+- [x] Middle passes run at full intensity
+- [x] Last pass mixes with the first pass's input (tester "steps half fade")
 - [ ] GLSL ES 1.00 rules: `texture2D`
 - [ ] GLSL ES 1.00 rules: const loop bounds
 - [ ] GLSL ES 1.00 rules: bit ops through `imes.imeslib/bits.glsl`
@@ -168,9 +170,9 @@ namespace imeslib::vfx {
 
 - [x] `Fx::create(shader, params) -> Result<Fx>`
 - [x] `Fx::create(std::vector<Pass>, params)` builds a C++ graph
-- [x] Each step reads the previous output
-- [x] Steps show, hide and fade together
-- [x] Steps suppress together
+- [x] Each pass reads the previous output
+- [x] Passes show, hide and fade together
+- [x] Passes suppress together
 - [x] `fx.addTarget(target)` / `fx.removeTarget(target)`
 - [x] Re-adding a target updates it
 - [x] One fx on many targets renders once per target
@@ -200,8 +202,8 @@ namespace imeslib::vfx {
 - [x] `fx.param("key") -> Param`, store it to skip the lookup
 - [x] `param = value` / `Value v = param`
 - [x] `param = 0.5` works
-- [x] Multi-step keys are `"0.size"`
-- [x] Single-step keys stay plain
+- [x] Multi-pass keys are `"0.size"`
+- [x] Single-pass keys stay plain
 - [x] `fx.set(params)`
 - [x] Record active uniforms per program, skip built-ins
 - [x] Type checked against the uniform, mismatch logs once
@@ -215,7 +217,7 @@ namespace imeslib::vfx {
 - [x] `GameView` `_rect` is the whole screen
 - [x] Node fx map their uv onto `GameView`
 - [x] Sidecar textures take `{"frame": name}`, `{"file": path}` or `{"view": hud}`
-- [x] Last step with `u_prev` draws to prev target, then copies out
+- [x] Last pass with `u_prev` draws to prev target, then copies out
 - [x] `<key>_rect` set when declared, y-up uv
 - [x] Texture params on units 1-5
 - [x] Units 2-5 when `u_prev` is used
@@ -402,9 +404,9 @@ namespace imeslib::vfx {
 - [ ] ~~Merge consecutive scene-only steps into one program~~
 - [ ] Built-in pack (bloom, blur, vignette, chromatic, grayscale, etc.)
 - [ ] Write the pack from scratch and def not from RobTop's GLSL
-- [ ] Fx output as a texture param
-- [ ] Fx keeps its own output texture
-- [ ] Earlier readers get last frame's output
+- [x] Fx output as a texture param
+- [x] Fx keeps its own output texture
+- [x] Earlier readers get last frame's output
 - [ ] ~~Tween sequences via `CCSequence`, `CCDelayTime`, `CCCallFunc`~~
 - [ ] ~~No custom keyframe system~~
 - [ ] ~~Accessibility setting for intensity (?)~~

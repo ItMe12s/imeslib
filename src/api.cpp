@@ -225,8 +225,9 @@ Result<imeslib::vfx::Fx> imeslib::vfx::detail::createGraph(
 
 namespace imeslib {
 
-    static Result<vfx::Fx> startPlay(Result<vfx::Fx> created, vfx::Target target, float duration) {
-        GEODE_UNWRAP_INTO(auto fx, std::move(created));
+    static Result<vfx::Fx> startPlay(float duration, auto&& create, vfx::Target target) {
+        if (!(duration > 0.f)) return Err("play duration must be positive");
+        GEODE_UNWRAP_INTO(auto fx, create());
         if (std::holds_alternative<vfx::Material>(target) != find(fx)->material.has_value()) {
             destroyFx(fx);
             return Err("target doesn't match the shader kind");
@@ -241,18 +242,24 @@ namespace imeslib {
 Result<imeslib::vfx::Fx> imeslib::vfx::detail::play(
     Mod* caller, std::string shader, Target target, Params params, float duration
 ) {
-    if (!(duration > 0.f)) return Err("play duration must be positive");
     return imeslib::startPlay(
-        create(caller, std::move(shader), std::move(params)), std::move(target), duration
+        duration,
+        [&] {
+            return create(caller, std::move(shader), std::move(params));
+        },
+        std::move(target)
     );
 }
 
 Result<imeslib::vfx::Fx> imeslib::vfx::detail::playGraph(
     Mod* caller, std::vector<Pass> passes, Target target, Params params, float duration
 ) {
-    if (!(duration > 0.f)) return Err("play duration must be positive");
     return imeslib::startPlay(
-        createGraph(caller, std::move(passes), std::move(params)), std::move(target), duration
+        duration,
+        [&] {
+            return createGraph(caller, std::move(passes), std::move(params));
+        },
+        std::move(target)
     );
 }
 

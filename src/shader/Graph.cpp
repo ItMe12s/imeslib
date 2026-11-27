@@ -50,6 +50,10 @@ namespace imeslib {
         return Ok();
     }
 
+    static std::string qualified(std::string const& shader, std::string const& mod) {
+        return shader.contains('/') ? shader : fmt::format("{}/{}", mod, shader);
+    }
+
     static Result<> readPass(
         vfx::Pass const& pass, size_t index, bool last, std::string const& mod, Expanded& out,
         std::vector<vfx::ParamInfos>& params
@@ -64,8 +68,7 @@ namespace imeslib {
             names.push_back(done.name);
         if (std::ranges::contains(names, info.name)) return Err("duplicate pass name");
         if (pass.shader.empty()) return Err("missing shader");
-        auto shader = pass.shader;
-        if (!shader.contains('/')) shader = fmt::format("{}/{}", mod, shader);
+        auto shader = qualified(pass.shader, mod);
         if (isGraph(shader)) return Err("graphs can't be passes");
         GEODE_UNWRAP_INTO(auto program, compiled(shader));
         if (program->material) return Err("material shaders can't be passes");
@@ -109,12 +112,13 @@ namespace imeslib {
         }
         if (json.contains("params")) {
             if (!json["params"].isObject()) return Err("params is not an object");
-            auto shader =
-                pass.shader.contains('/') ? pass.shader : fmt::format("{}/{}", mod, pass.shader);
+            auto shader = qualified(pass.shader, mod);
             if (isGraph(shader)) return Ok(std::move(pass));
             GEODE_UNWRAP_INTO(auto program, compiled(shader));
             for (auto const& item : json["params"]) {
                 auto key = item.getKey().value_or("");
+                if (std::ranges::contains(pass.inputs, key, &std::pair<std::string, std::string>::first))
+                    return Err("{}: is a graph input", key);
                 auto uniform = program->uniforms.find(key);
                 if (uniform == program->uniforms.end())
                     return Err("{}: not an active uniform", key);

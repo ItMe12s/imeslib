@@ -31,6 +31,7 @@ namespace imeslib {
         geode::Ref<cocos2d::CCTexture2D> texture;
         std::array<float, 4> rect = {};
         std::optional<vfx::GameView> view;
+        std::optional<vfx::FxOutput> output;
     };
 
     struct Tween {

@@ -31,7 +31,37 @@ namespace imeslib::vfx {
         bool hud = false;
     };
 
-    using Texture = std::variant<geode::Ref<cocos2d::CCTexture2D>, Frame, File, GameView>;
+    // Targets
+    struct Game {
+        bool hud = false;
+    };
+
+    struct Scene {};
+
+    struct Node {
+        geode::WeakRef<cocos2d::CCNode> node;
+        float padding = 0.f;
+    };
+
+    struct Hud {};
+
+    struct Material {
+        geode::WeakRef<cocos2d::CCNode> node;
+    };
+
+    using Target = std::variant<Game, Scene, Node, Hud, Material>;
+
+    struct Fx;
+
+    struct FxOutput {
+        uint32_t id = 0;
+        uint32_t gen = 0;
+        std::optional<Target> target;
+
+        explicit FxOutput(Fx fx, std::optional<Target> target = std::nullopt);
+    };
+
+    using Texture = std::variant<geode::Ref<cocos2d::CCTexture2D>, Frame, File, GameView, FxOutput>;
     using Value = std::variant<
         bool, int, float, cocos2d::CCPoint, std::array<float, 3>, std::array<float, 4>,
         cocos2d::ccColor4F, std::vector<float>, Texture>;
@@ -54,26 +84,6 @@ namespace imeslib::vfx {
     };
 
     using ParamInfos = std::vector<ParamInfo>;
-
-    // Targets
-    struct Game {
-        bool hud = false;
-    };
-
-    struct Scene {};
-
-    struct Node {
-        geode::WeakRef<cocos2d::CCNode> node;
-        float padding = 0.f;
-    };
-
-    struct Hud {};
-
-    struct Material {
-        geode::WeakRef<cocos2d::CCNode> node;
-    };
-
-    using Target = std::variant<Game, Scene, Node, Hud, Material>;
 
     // Options
     enum class EasingStyle {
@@ -272,6 +282,9 @@ namespace imeslib::vfx {
     } // namespace detail
 
     // Wrappers
+    inline FxOutput::FxOutput(Fx fx, std::optional<Target> target) :
+        id(fx.id), gen(fx.gen), target(std::move(target)) {}
+
     inline geode::Result<Fx> Fx::create(std::string shader, Params params, geode::Mod* caller) {
         return detail::create(caller, std::move(shader), std::move(params));
     }

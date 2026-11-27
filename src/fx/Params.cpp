@@ -169,6 +169,8 @@ namespace imeslib {
                     }
                     else if constexpr (std::is_same_v<T, vfx::GameView>)
                         slot.textures[key] = {{}, {0.f, 0.f, 1.f, 1.f}, v};
+                    else if constexpr (std::is_same_v<T, vfx::FxOutput>)
+                        slot.textures[key] = {{}, {0.f, 0.f, 1.f, 1.f}, {}, v};
                 },
                 *spec
             );
@@ -196,7 +198,13 @@ namespace imeslib {
         GLuint texture = 0;
         if (sampler != slot.textures.end()) {
             auto const& view = sampler->second.view;
-            texture = view ? gameViewTexture(view->hud) : sampler->second.texture->getName();
+            auto const& output = sampler->second.output;
+            auto self = output && output->id == handleOf(slot).id && output->gen == slot.gen;
+            if (self) warnOnce(slot, "reads its own output, use u_prev for", key);
+            texture = view ? gameViewTexture(view->hud) :
+                self       ? 0 :
+                output     ? fxOutputTexture(*output) :
+                             sampler->second.texture->getName();
         }
         if (!texture) {
             glUniform1i(u.location, clearUnit);
