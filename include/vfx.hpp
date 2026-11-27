@@ -8,7 +8,6 @@
 #include <array>
 #include <concepts>
 #include <cstdint>
-#include <initializer_list>
 #include <optional>
 #include <string>
 #include <utility>
@@ -37,6 +36,15 @@ namespace imeslib::vfx {
         bool, int, float, cocos2d::CCPoint, std::array<float, 3>, std::array<float, 4>,
         cocos2d::ccColor4F, std::vector<float>, Texture>;
     using Params = std::vector<std::pair<std::string, Value>>;
+
+    struct Pass {
+        std::string name;
+        std::string shader;
+        float scale = 1.f;
+        std::vector<std::pair<std::string, std::string>> inputs;
+        Params params;
+        bool nearest = false;
+    };
 
     struct ParamInfo {
         std::string name;
@@ -144,8 +152,7 @@ namespace imeslib::vfx {
             std::string shader, Params params = {}, geode::Mod* caller = geode::Mod::get()
         );
         static geode::Result<Fx> create(
-            std::initializer_list<std::string> steps, Params params = {},
-            geode::Mod* caller = geode::Mod::get()
+            std::vector<Pass> passes, Params params = {}, geode::Mod* caller = geode::Mod::get()
         );
         void destroy() const;
         bool isValid() const;
@@ -216,15 +223,23 @@ namespace imeslib::vfx {
         }
 
         GEODE_EVENT_EXPORT(
-            geode::Result<Fx>, create,
-            (geode::Mod * caller, std::vector<std::string> steps, Params params),
-            (caller, steps, params)
+            geode::Result<Fx>, create, (geode::Mod * caller, std::string shader, Params params),
+            (caller, shader, params)
+        );
+        GEODE_EVENT_EXPORT(
+            geode::Result<Fx>, createGraph,
+            (geode::Mod * caller, std::vector<Pass> passes, Params params), (caller, passes, params)
         );
         GEODE_EVENT_EXPORT(
             geode::Result<Fx>, play,
-            (geode::Mod * caller, std::vector<std::string> steps, Target target, Params params,
+            (geode::Mod * caller, std::string shader, Target target, Params params, float duration),
+            (caller, shader, target, params, duration)
+        );
+        GEODE_EVENT_EXPORT(
+            geode::Result<Fx>, playGraph,
+            (geode::Mod * caller, std::vector<Pass> passes, Target target, Params params,
              float duration),
-            (caller, steps, target, params, duration)
+            (caller, passes, target, params, duration)
         );
         GEODE_EVENT_EXPORT(void, destroy, (Fx fx), (fx));
         GEODE_EVENT_EXPORT(bool, isValid, (Fx fx), (fx));
@@ -258,13 +273,11 @@ namespace imeslib::vfx {
 
     // Wrappers
     inline geode::Result<Fx> Fx::create(std::string shader, Params params, geode::Mod* caller) {
-        return detail::create(caller, {std::move(shader)}, std::move(params));
+        return detail::create(caller, std::move(shader), std::move(params));
     }
 
-    inline geode::Result<Fx> Fx::create(
-        std::initializer_list<std::string> steps, Params params, geode::Mod* caller
-    ) {
-        return detail::create(caller, steps, std::move(params));
+    inline geode::Result<Fx> Fx::create(std::vector<Pass> passes, Params params, geode::Mod* caller) {
+        return detail::createGraph(caller, std::move(passes), std::move(params));
     }
 
     inline void Fx::destroy() const {
@@ -382,16 +395,16 @@ namespace imeslib::vfx {
         std::string shader, Target target, Params params, float duration,
         geode::Mod* caller = geode::Mod::get()
     ) {
-        return detail::play(
-            caller, {std::move(shader)}, std::move(target), std::move(params), duration
-        );
+        return detail::play(caller, std::move(shader), std::move(target), std::move(params), duration);
     }
 
     inline geode::Result<Fx> play(
-        std::initializer_list<std::string> steps, Target target, Params params, float duration,
+        std::vector<Pass> passes, Target target, Params params, float duration,
         geode::Mod* caller = geode::Mod::get()
     ) {
-        return detail::play(caller, steps, std::move(target), std::move(params), duration);
+        return detail::playGraph(
+            caller, std::move(passes), std::move(target), std::move(params), duration
+        );
     }
 
     inline Suppression suppress(Filter filter, geode::Mod* caller = geode::Mod::get()) {

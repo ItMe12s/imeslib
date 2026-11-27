@@ -1,5 +1,6 @@
 #include "shader/Graph.hpp"
 
+#include "fx/Params.hpp"
 #include "shader/Loader.hpp"
 #include "shader/Sidecar.hpp"
 
@@ -16,13 +17,10 @@ namespace imeslib {
 
     // Passes
     static Result<> readInputs(
-        matjson::Value const& json, Program const& program, std::vector<std::string> const& names,
-        PassInfo& info
+        std::vector<std::pair<std::string, std::string>> const& inputs, Program const& program,
+        std::vector<std::string> const& names, PassInfo& info
     ) {
-        if (!json.isObject()) return Err("inputs is not an object");
-        for (auto const& item : json) {
-            auto uniform = item.getKey().value_or("");
-            auto producer = item.asString().unwrapOr("");
+        for (auto const& [uniform, producer] : inputs) {
             auto found = program.uniforms.find(uniform);
             if (found == program.uniforms.end() || found->second.type != GL_SAMPLER_2D ||
                 found->second.size != 1)
@@ -36,70 +34,103 @@ namespace imeslib {
     }
 
     static Result<> readParams(
-        matjson::Value const& json, Program const& program, PassInfo const& info, vfx::ParamInfos& infos
+        vfx::Params const& params, Program const& program, PassInfo const& info, vfx::ParamInfos& infos
     ) {
-        if (!json.isObject()) return Err("params is not an object");
-        for (auto const& item : json) {
-            auto key = item.getKey().value_or("");
+        for (auto const& [key, value] : params) {
             auto uniform = program.uniforms.find(key);
             if (uniform == program.uniforms.end()) return Err("{}: not an active uniform", key);
             if (std::ranges::contains(info.inputs, key, &std::pair<std::string, size_t>::first))
                 return Err("{}: is a graph input", key);
-            GEODE_UNWRAP_INTO(auto value, parseParam(uniform->second, item).mapErr([&](auto const& e) {
-                return fmt::format("{}: {}", key, e);
-            }));
+            if (!fits(uniform->second, value))
+                return Err("{}: type does not match the uniform", key);
             auto existing = std::ranges::find(infos, key, &vfx::ParamInfo::name);
-            if (existing != infos.end()) existing->value = std::move(value);
-            else infos.push_back({key, std::move(value)});
+            if (existing != infos.end()) existing->value = value;
+            else infos.push_back({key, value});
         }
         return Ok();
     }
 
     static Result<> readPass(
-        matjson::Value const& json, size_t index, bool last, std::string const& mod, Expanded& out,
+        vfx::Pass const& pass, size_t index, bool last, std::string const& mod, Expanded& out,
         std::vector<vfx::ParamInfos>& params
     ) {
-        if (!json.isObject()) return Err("not an object");
-        GEODE_UNWRAP(checkFields(json, {"name", "shader", "scale", "inputs", "params", "filter"}));
         PassInfo info{std::to_string(index)};
-        if (json.contains("name")) {
-            auto name = json["name"].asString().unwrapOr("");
-            if (name.empty() || name.contains('.')) return Err("bad name");
-            info.name = std::move(name);
+        if (!pass.name.empty()) {
+            if (pass.name.contains('.')) return Err("bad name");
+            info.name = pass.name;
         }
         std::vector<std::string> names;
-        for (auto const& pass : out.passes)
-            names.push_back(pass.name);
+        for (auto const& done : out.passes)
+            names.push_back(done.name);
         if (std::ranges::contains(names, info.name)) return Err("duplicate pass name");
-        if (!json.contains("shader") || !json["shader"].isString()) return Err("missing shader");
-        auto shader = json["shader"].asString().unwrapOr("");
+        if (pass.shader.empty()) return Err("missing shader");
+        auto shader = pass.shader;
         if (!shader.contains('/')) shader = fmt::format("{}/{}", mod, shader);
         if (isGraph(shader)) return Err("graphs can't be passes");
         GEODE_UNWRAP_INTO(auto program, compiled(shader));
         if (program->material) return Err("material shaders can't be passes");
-        if (json.contains("scale")) {
-            if (!json["scale"].isNumber()) return Err("scale is not a number");
-            info.scale = json["scale"].asFloat().unwrapOr(0.f);
-        }
+        info.scale = pass.scale;
         if (!(info.scale > 0.f && info.scale <= 1.f)) return Err("scale is outside (0, 1]");
         if (last && info.scale != 1.f) return Err("last pass scale must be 1");
-        if (json.contains("filter")) {
-            auto filter = json["filter"].asString().unwrapOr("");
-            if (filter == "nearest") info.filter = GL_NEAREST;
-            else if (filter != "linear") return Err("bad filter");
-        }
-        if (json.contains("inputs")) {
-            GEODE_UNWRAP(readInputs(json["inputs"], *program, names, info));
-        }
+        if (pass.nearest) info.filter = GL_NEAREST;
+        GEODE_UNWRAP(readInputs(pass.inputs, *program, names, info));
         auto infos = program->defaults;
-        if (json.contains("params")) {
-            GEODE_UNWRAP(readParams(json["params"], *program, info, infos));
-        }
+        GEODE_UNWRAP(readParams(pass.params, *program, info, infos));
         out.steps.push_back(std::move(shader));
         out.programs.push_back(program);
         out.passes.push_back(std::move(info));
         params.push_back(std::move(infos));
         return Ok();
+    }
+
+    static Result<vfx::Pass> readJsonPass(matjson::Value const& json, std::string const& mod) {
+        if (!json.isObject()) return Err("not an object");
+        GEODE_UNWRAP(checkFields(json, {"name", "shader", "scale", "inputs", "params", "filter"}));
+        vfx::Pass pass;
+        if (json.contains("name")) {
+            pass.name = json["name"].asString().unwrapOr("");
+            if (pass.name.empty()) return Err("bad name");
+        }
+        if (!json.contains("shader") || !json["shader"].isString()) return Err("missing shader");
+        pass.shader = json["shader"].asString().unwrapOr("");
+        if (json.contains("scale")) {
+            if (!json["scale"].isNumber()) return Err("scale is not a number");
+            pass.scale = json["scale"].asFloat().unwrapOr(0.f);
+        }
+        if (json.contains("filter")) {
+            auto filter = json["filter"].asString().unwrapOr("");
+            if (filter == "nearest") pass.nearest = true;
+            else if (filter != "linear") return Err("bad filter");
+        }
+        if (json.contains("inputs")) {
+            if (!json["inputs"].isObject()) return Err("inputs is not an object");
+            for (auto const& item : json["inputs"])
+                pass.inputs.emplace_back(item.getKey().value_or(""), item.asString().unwrapOr(""));
+        }
+        if (json.contains("params")) {
+            if (!json["params"].isObject()) return Err("params is not an object");
+            auto shader =
+                pass.shader.contains('/') ? pass.shader : fmt::format("{}/{}", mod, pass.shader);
+            if (isGraph(shader)) return Ok(std::move(pass));
+            GEODE_UNWRAP_INTO(auto program, compiled(shader));
+            for (auto const& item : json["params"]) {
+                auto key = item.getKey().value_or("");
+                auto uniform = program->uniforms.find(key);
+                if (uniform == program->uniforms.end())
+                    return Err("{}: not an active uniform", key);
+                GEODE_UNWRAP_INTO(
+                    auto value, parseParam(uniform->second, item).mapErr([&](auto const& e) {
+                        return fmt::format("{}: {}", key, e);
+                    })
+                );
+                pass.params.emplace_back(key, std::move(value));
+            }
+        }
+        return Ok(std::move(pass));
+    }
+
+    static std::string label(vfx::Pass const& pass, size_t index) {
+        return pass.name.empty() ? std::to_string(index) : pass.name;
     }
 
     // Graph
@@ -119,23 +150,34 @@ namespace imeslib {
         if (!json["passes"].isArray() || json["passes"].size() == 0)
             return Err("{}: passes is not a non-empty array", path);
         auto mod = name.substr(0, name.find('/'));
-        auto count = json["passes"].size();
+        std::vector<vfx::Pass> passes;
+        for (auto const& item : json["passes"]) {
+            auto pass = readJsonPass(item, mod);
+            if (!pass) {
+                auto label = item.isObject() && item["name"].isString() ?
+                    item["name"].asString().unwrapOr("") :
+                    std::to_string(passes.size());
+                return Err("{}: pass {}: {}", path, label, pass.unwrapErr());
+            }
+            passes.push_back(std::move(pass).unwrap());
+        }
+        return expandPasses(passes, mod).mapErr([&](auto const& e) {
+            return fmt::format("{}: {}", path, e);
+        });
+    }
+
+    Result<Expanded> expandPasses(std::vector<vfx::Pass> const& passes, std::string const& mod) {
+        if (passes.empty()) return Err("no passes");
         Expanded out;
         std::vector<vfx::ParamInfos> params;
-        size_t index = 0;
-        for (auto const& pass : json["passes"]) {
-            auto read = readPass(pass, index, index + 1 == count, mod, out, params);
-            if (!read) {
-                auto label = pass.isObject() && pass["name"].isString() ?
-                    pass["name"].asString().unwrapOr("") :
-                    std::to_string(index);
-                return Err("{}: pass {}: {}", path, label, read.unwrapErr());
-            }
-            index++;
+        for (size_t i = 0; i < passes.size(); i++) {
+            auto read = readPass(passes[i], i, i + 1 == passes.size(), mod, out, params);
+            if (!read) return Err("pass {}: {}", label(passes[i], i), read.unwrapErr());
         }
         for (size_t i = 0; i < out.passes.size(); i++) {
             for (auto& info : params[i]) {
-                if (count > 1) info.name = fmt::format("{}.{}", out.passes[i].name, info.name);
+                if (passes.size() > 1)
+                    info.name = fmt::format("{}.{}", out.passes[i].name, info.name);
                 out.infos.push_back(std::move(info));
             }
         }

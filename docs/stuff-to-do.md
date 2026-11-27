@@ -167,7 +167,7 @@ namespace imeslib::vfx {
 ## Fx
 
 - [x] `Fx::create(shader, params) -> Result<Fx>`
-- [x] `Fx::create({a, b}, params)` runs steps in order
+- [x] `Fx::create(std::vector<Pass>, params)` builds a C++ graph
 - [x] Each step reads the previous output
 - [x] Steps show, hide and fade together
 - [x] Steps suppress together
@@ -193,7 +193,7 @@ namespace imeslib::vfx {
 - [x] `fx.onState(fn) -> ListenerHandle`, one-line wrapper over it
 - [x] `vfx::play(shader, target, params, duration) -> Result<Fx>`
 - [x] `vfx::play` destroys on the fx clock
-- [x] `vfx::play` takes steps
+- [x] `vfx::play` takes a `std::vector<Pass>` graph
 
 ## Params
 
@@ -253,7 +253,7 @@ namespace imeslib::vfx {
 - [x] `discard` ignores fade, return `vec4(0.0)`
 - [x] Wrong target kind logs once
 - [x] `play` with wrong target returns `Err`
-- [x] Material shaders can't be steps
+- [x] Material shaders can't be passes
 - [x] `vec2[]` and `vec3[]` from `std::vector<float>`
 - [x] Context loss resets programs in place
 - [x] Tester material fullscreen toggle
@@ -270,7 +270,7 @@ namespace imeslib::vfx {
 - [x] Parsed at `create`
 - [x] Shaders from other mods resolve
 - [x] Bad graph -> `Err` with file, pass, reason
-- [x] Graphs can't be steps or passes
+- [x] Graphs can't be passes
 - [x] Material shaders can't be passes
 - [x] `inputs` bind earlier outputs to `sampler2D` uniforms
 - [x] `params` typed by the uniform, same parser as the sidecar
@@ -296,6 +296,9 @@ namespace imeslib::vfx {
 - [x] Tester pack16 all green
 - [x] Tester feedback middle trails
 - [x] Tester graph errors log one `Err` per file
+- [x] C++ graphs via vfx::Pass, same validator as .fx.json
+- [x] Steps removed, multi-pass is a graph
+- [x] Tester c++ bloom matches the bloom graph
 
 ## Render scale
 
@@ -394,9 +397,9 @@ namespace imeslib::vfx {
 - [ ] ~~Music time mode~~
 - [x] Blend modes
 - [x] God rays graph
-- [ ] Steps take an optional `input` (scene or an earlier step)
-- [ ] Steps take an optional `scale`
-- [ ] Merge consecutive scene-only steps into one program
+- [ ] ~~Steps take an optional `input` (scene or an earlier step)~~
+- [ ] ~~Steps take an optional `scale`~~
+- [ ] ~~Merge consecutive scene-only steps into one program~~
 - [ ] Built-in pack (bloom, blur, vignette, chromatic, grayscale, etc.)
 - [ ] Write the pack from scratch and def not from RobTop's GLSL
 - [ ] Fx output as a texture param
