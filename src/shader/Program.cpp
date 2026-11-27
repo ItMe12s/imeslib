@@ -31,115 +31,122 @@ namespace imeslib {
 #endif
 
     // Shader sources
-    constexpr std::string_view vertexSource =
-        "attribute vec4 a_position;\n"
-        "attribute vec2 a_texCoord;\n"
-        "varying vec2 v_uv;\n"
-        "void main() {\n"
-        "    v_uv = a_texCoord;\n"
-        "    gl_Position = a_position;\n"
-        "}\n";
+    constexpr std::string_view vertexSource = R"(
+        attribute vec4 a_position;
+        attribute vec2 a_texCoord;
+        varying vec2 v_uv;
+        void main() {
+            v_uv = a_texCoord;
+            gl_Position = a_position;
+        }
+    )";
 
     // GLSL ES 1.00 and 1.10 continue at line + 1 after #line, so effect and material code start at line 1 of source 0
-    constexpr std::string_view fragmentHeader =
-        "uniform sampler2D u_scene;\n"
-        "uniform sampler2D u_input;\n"
-        "uniform sampler2D u_prev;\n"
-        "uniform float u_time;\n"
-        "uniform float u_delta;\n"
-        "uniform vec2 u_resolution;\n"
-        "uniform vec2 u_texel;\n"
-        "uniform vec2 u_sceneTexel;\n"
-        "uniform bool u_transparent;\n"
-        "uniform float u_intensity;\n"
-        "uniform vec2 u_anchor;\n"
-        "uniform float u_zoom;\n"
-        "uniform int u_blend;\n"
-        "varying vec2 v_uv;\n"
-        "vec4 straightAlpha(vec4 c) {\n"
-        "    return u_transparent ? vec4(c.rgb / max(c.a, 0.0001), c.a) : c;\n"
-        "}\n"
-        "vec4 sceneAt(vec2 uv) {\n"
-        "    return straightAlpha(texture2D(u_scene, uv));\n"
-        "}\n"
-        "vec4 prevAt(vec2 uv) {\n"
-        "    return straightAlpha(texture2D(u_prev, uv));\n"
-        "}\n"
-        "#line 0 0\n";
+    constexpr std::string_view fragmentHeader = R"(
+        uniform sampler2D u_scene;
+        uniform sampler2D u_input;
+        uniform sampler2D u_prev;
+        uniform float u_time;
+        uniform float u_delta;
+        uniform vec2 u_resolution;
+        uniform vec2 u_texel;
+        uniform vec2 u_sceneTexel;
+        uniform bool u_transparent;
+        uniform float u_intensity;
+        uniform vec2 u_anchor;
+        uniform float u_zoom;
+        uniform int u_blend;
+        varying vec2 v_uv;
+        vec4 straightAlpha(vec4 c) {
+            return u_transparent ? vec4(c.rgb / max(c.a, 0.0001), c.a) : c;
+        }
+        vec4 sceneAt(vec2 uv) {
+            return straightAlpha(texture2D(u_scene, uv));
+        }
+        vec4 prevAt(vec2 uv) {
+            return straightAlpha(texture2D(u_prev, uv));
+        }
+        #line 0 0
+    )";
 
-    constexpr std::string_view fragmentMain =
-        "\nvoid main() {\n"
-        "    vec4 scene = sceneAt(v_uv);\n"
-        "    vec4 source = straightAlpha(texture2D(u_input, v_uv));\n"
-        "    vec4 color = source;\n"
-        "    if (u_intensity > 0.0) {\n"
-        "        vec4 e = effect(scene, v_uv);\n"
-        "        vec3 s = source.rgb;\n"
-        "        vec3 rgb = e.rgb;\n"
-        "        if (u_blend == 1) rgb = min(s + e.rgb, 1.0);\n"
-        "        if (u_blend == 2) rgb = s * e.rgb;\n"
-        "        if (u_blend == 3) rgb = 1.0 - (1.0 - s) * (1.0 - e.rgb);\n"
-        "        if (u_blend == 4) rgb = mix(2.0 * s * e.rgb, 1.0 - 2.0 * (1.0 - s) * (1.0 - "
-        "e.rgb), step(0.5, s));\n"
-        "        if (u_blend == 5) rgb = max(s, e.rgb);\n"
-        "        if (u_blend == 6) rgb = min(s, e.rgb);\n"
-        "        if (u_blend == 7) rgb = max(s - e.rgb, 0.0);\n"
-        "        if (u_blend == 8) rgb = abs(s - e.rgb);\n"
-        "        if (u_blend == 9) {\n"
-        "            vec3 d = mix(((16.0 * s - 12.0) * s + 4.0) * s, sqrt(s), step(0.25, s));\n"
-        "            rgb = mix(s - (1.0 - 2.0 * e.rgb) * s * (1.0 - s), s + (2.0 * e.rgb - 1.0) * "
-        "(d - s), step(0.5, e.rgb));\n"
-        "        }\n"
-        "        if (u_blend == 10) rgb = mix(min(s / max(1.0 - e.rgb, 0.0001), 1.0), vec3(0.0), "
-        "step(s, vec3(0.0)));\n"
-        "        if (u_blend == 11) rgb = mix(2.0 * s * e.rgb, 1.0 - 2.0 * (1.0 - s) * (1.0 - "
-        "e.rgb), step(0.5, e.rgb));\n"
-        "        if (u_blend == 12) {\n"
-        "            vec3 w = vec3(0.3, 0.59, 0.11);\n"
-        "            rgb = e.rgb + dot(s - e.rgb, w);\n"
-        "            float l = dot(rgb, w);\n"
-        "            float n = min(min(rgb.r, rgb.g), rgb.b);\n"
-        "            float x = max(max(rgb.r, rgb.g), rgb.b);\n"
-        "            if (n < 0.0) rgb = l + (rgb - l) * l / (l - n);\n"
-        "            if (x > 1.0) rgb = l + (rgb - l) * (1.0 - l) / (x - l);\n"
-        "        }\n"
-        "        color = mix(source, vec4(rgb, e.a), u_intensity);\n"
-        "    }\n"
-        "    gl_FragColor = u_transparent ? vec4(color.rgb * color.a, color.a) : color;\n"
-        "}\n";
+    constexpr std::string_view fragmentMain = R"(
+        void main() {
+            vec4 scene = sceneAt(v_uv);
+            vec4 source = straightAlpha(texture2D(u_input, v_uv));
+            vec4 color = source;
+            if (u_intensity > 0.0) {
+                vec4 e = effect(scene, v_uv);
+                vec3 s = source.rgb;
+                vec3 rgb = e.rgb;
+                if (u_blend == 0) rgb = e.rgb;
+                else if (u_blend == 1) rgb = min(s + e.rgb, 1.0);
+                else if (u_blend == 2) rgb = s * e.rgb;
+                else if (u_blend == 3) rgb = 1.0 - (1.0 - s) * (1.0 - e.rgb);
+                else if (u_blend == 4)
+                    rgb = mix(2.0 * s * e.rgb, 1.0 - 2.0 * (1.0 - s) * (1.0 - e.rgb), step(0.5, s));
+                else if (u_blend == 5) rgb = max(s, e.rgb);
+                else if (u_blend == 6) rgb = min(s, e.rgb);
+                else if (u_blend == 7) rgb = max(s - e.rgb, 0.0);
+                else if (u_blend == 8) rgb = abs(s - e.rgb);
+                else if (u_blend == 9) {
+                    vec3 d = mix(((16.0 * s - 12.0) * s + 4.0) * s, sqrt(s), step(0.25, s));
+                    vec3 dark = s - (1.0 - 2.0 * e.rgb) * s * (1.0 - s);
+                    vec3 light = s + (2.0 * e.rgb - 1.0) * (d - s);
+                    rgb = mix(dark, light, step(0.5, e.rgb));
+                }
+                else if (u_blend == 10)
+                    rgb = mix(min(s / max(1.0 - e.rgb, 0.0001), 1.0), vec3(0.0), step(s, vec3(0.0)));
+                else if (u_blend == 11)
+                    rgb = mix(2.0 * s * e.rgb, 1.0 - 2.0 * (1.0 - s) * (1.0 - e.rgb), step(0.5, e.rgb));
+                else if (u_blend == 12) {
+                    vec3 w = vec3(0.3, 0.59, 0.11);
+                    rgb = e.rgb + dot(s - e.rgb, w);
+                    float l = dot(rgb, w);
+                    float n = min(min(rgb.r, rgb.g), rgb.b);
+                    float x = max(max(rgb.r, rgb.g), rgb.b);
+                    if (n < 0.0) rgb = l + (rgb - l) * l / (l - n);
+                    if (x > 1.0) rgb = l + (rgb - l) * (1.0 - l) / (x - l);
+                }
+                color = mix(source, vec4(rgb, e.a), u_intensity);
+            }
+            gl_FragColor = u_transparent ? vec4(color.rgb * color.a, color.a) : color;
+        }
+    )";
 
-    constexpr std::string_view materialVertexSource =
-        "attribute vec4 a_position;\n"
-        "attribute vec2 a_texCoord;\n"
-        "attribute vec4 a_color;\n"
-        "uniform mat4 CC_MVPMatrix;\n"
-        "varying vec2 v_uv;\n"
-        "varying vec4 v_color;\n"
-        "varying vec2 v_local;\n"
-        "void main() {\n"
-        "    gl_Position = CC_MVPMatrix * a_position;\n"
-        "    v_color = a_color;\n"
-        "    v_uv = a_texCoord;\n"
-        "    v_local = a_position.xy;\n"
-        "}\n";
+    constexpr std::string_view materialVertexSource = R"(
+        attribute vec4 a_position;
+        attribute vec2 a_texCoord;
+        attribute vec4 a_color;
+        uniform mat4 CC_MVPMatrix;
+        varying vec2 v_uv;
+        varying vec4 v_color;
+        varying vec2 v_local;
+        void main() {
+            gl_Position = CC_MVPMatrix * a_position;
+            v_color = a_color;
+            v_uv = a_texCoord;
+            v_local = a_position.xy;
+        }
+    )";
 
-    constexpr std::string_view materialFragmentHeader =
-        "uniform sampler2D CC_Texture0;\n"
-        "uniform float u_time;\n"
-        "uniform float u_delta;\n"
-        "uniform float u_intensity;\n"
-        "varying vec2 v_uv;\n"
-        "varying vec4 v_color;\n"
-        "varying vec2 v_local;\n"
-        "#line 0 0\n";
+    constexpr std::string_view materialFragmentHeader = R"(
+        uniform sampler2D CC_Texture0;
+        uniform float u_time;
+        uniform float u_delta;
+        uniform float u_intensity;
+        varying vec2 v_uv;
+        varying vec4 v_color;
+        varying vec2 v_local;
+        #line 0 0
+    )";
 
-    constexpr std::string_view materialFragmentMain =
-        "\nvoid main() {\n"
-        "    vec4 color = v_color * texture2D(CC_Texture0, v_uv);\n"
-        "    if (u_intensity > 0.0) color = mix(color, material(color, v_uv, v_local), "
-        "u_intensity);\n"
-        "    gl_FragColor = color;\n"
-        "}\n";
+    constexpr std::string_view materialFragmentMain = R"(
+        void main() {
+            vec4 color = v_color * texture2D(CC_Texture0, v_uv);
+            if (u_intensity > 0.0) color = mix(color, material(color, v_uv, v_local), u_intensity);
+            gl_FragColor = color;
+        }
+    )";
 
     constexpr auto builtinUniforms = std::to_array<std::pair<std::string_view, GLint Builtins::*>>({
         {"u_scene", &Builtins::scene},
