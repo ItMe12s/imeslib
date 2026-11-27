@@ -92,7 +92,7 @@ namespace imeslib::vfx {
 - [ ] GLSL ES 1.00 rules: `texture2D`
 - [ ] GLSL ES 1.00 rules: const loop bounds
 - [ ] GLSL ES 1.00 rules: bit ops through `imes.imeslib/bits.glsl`
-- [x] Built-in uniforms `u_time`, `u_delta`, `u_resolution`, `u_texel`, `u_sceneTexel`, `u_scene`, `u_input`, `u_prev`
+- [x] Built-in uniforms `u_time`, `u_delta`, `u_resolution`, `u_texel`, `u_sceneTexel`, `u_scene`, `u_input`, `u_prev`, `u_anchor`, `u_zoom`
 - [x] `u_prev` is last frame's output of this pass
 - [x] `u_prev` only allocated when used
 - [x] `#include "file.glsl"` with `#line` remap
@@ -387,8 +387,8 @@ namespace imeslib::vfx {
 
 ## More features
 
-- [ ] Anchor to `GameObject` / `PlayerObject`
-- [ ] Anchor uniforms `u_anchor`, `u_zoom`
+- [x] Anchor to `GameObject` / `PlayerObject`
+- [x] Anchor uniforms `u_anchor`, `u_zoom`
 - [ ] ~~Music time mode~~
 - [ ] Blend modes
 - [ ] God rays graph

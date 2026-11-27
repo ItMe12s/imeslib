@@ -248,7 +248,7 @@ namespace imeslib {
 
     static void drawPass(
         Pass const& pass, std::vector<Out> const& outs, Out const& source, Out const& input,
-        Out const& prev, GLsizei w, GLsizei h, bool transparent
+        Out const& prev, GLsizei w, GLsizei h, bool transparent, std::array<float, 4> const& screen
     ) {
         static Slot const dead;
         auto live = pass.live();
@@ -288,6 +288,12 @@ namespace imeslib {
         glUniform1f(builtins.delta, slot.delta);
         glUniform1i(builtins.transparent, transparent);
         glUniform1f(builtins.intensity, !live ? 0.f : pass.last ? slot.fade : 1.f);
+        glUniform2f(
+            builtins.anchor,
+            slot.anchorUv.x * screen[2] + screen[0],
+            slot.anchorUv.y * screen[3] + screen[1]
+        );
+        glUniform1f(builtins.zoom, slot.zoom);
         bindOut(0, source);
         drawQuad();
     }
@@ -441,6 +447,12 @@ namespace imeslib {
         auto rect = area.value_or(Rect{0, 0, vp[0] + vp[2], vp[1] + vp[3]});
         auto w = rect.w;
         auto h = rect.h;
+        std::array<float, 4> screen = {
+            static_cast<float>(vp[0] - rect.x) / static_cast<float>(w),
+            static_cast<float>(vp[1] - rect.y) / static_cast<float>(h),
+            static_cast<float>(vp[2]) / static_cast<float>(w),
+            static_cast<float>(vp[3]) / static_cast<float>(h)
+        };
         auto internal = scale != 1.f && w > 0 && h > 0;
         auto inner = internal ? internalSize(w, h, scale) : std::array{w, h};
         auto iw = inner[0];
@@ -586,7 +598,15 @@ namespace imeslib {
             }
             dest.target->bind();
             drawPass(
-                pass, outs, before(i), before(pass.first), prevOut(pass, now + 1), size[0], size[1], transparent
+                pass,
+                outs,
+                before(i),
+                before(pass.first),
+                prevOut(pass, now + 1),
+                size[0],
+                size[1],
+                transparent,
+                screen
             );
             outs[i] = dest;
             for (size_t k = 0; k <= i; k++) {
@@ -596,7 +616,15 @@ namespace imeslib {
         auto const& last = chain[tail];
         auto drawLast = [&](GLsizei lastW, GLsizei lastH) {
             drawPass(
-                last, outs, before(tail), before(last.first), prevOut(last, now + 1), lastW, lastH, transparent
+                last,
+                outs,
+                before(tail),
+                before(last.first),
+                prevOut(last, now + 1),
+                lastW,
+                lastH,
+                transparent,
+                screen
             );
         };
         if (auto dest = prevOut(last, now); dest.target) {

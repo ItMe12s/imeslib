@@ -54,6 +54,9 @@ namespace imeslib {
         geode::Mod* owner = nullptr;
         vfx::Params params;
         std::vector<vfx::Target> targets;
+        geode::WeakRef<GameObject> anchor;
+        cocos2d::CCPoint anchorUv = {0.5f, 0.5f};
+        float zoom = 1.f;
         bool shown = false;
         float fade = 0.f;
         bool paused = false;

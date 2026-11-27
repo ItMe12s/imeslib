@@ -305,6 +305,12 @@ void imeslib::vfx::detail::setPersist(Fx fx, bool persist) {
     slot->persist = persist;
 }
 
+void imeslib::vfx::detail::setAnchor(Fx fx, WeakRef<GameObject> obj) {
+    auto slot = findOrWarn(fx, "setAnchor");
+    if (!slot) return;
+    slot->anchor = std::move(obj);
+}
+
 void imeslib::vfx::detail::setPriority(Fx fx, int priority) {
     auto slot = findOrWarn(fx, "setPriority");
     if (!slot) return;

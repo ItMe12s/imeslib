@@ -1,5 +1,6 @@
 #pragma once
 
+#include <Geode/binding/GameObject.hpp>
 #include <Geode/loader/EventExport.hpp>
 #include <Geode/loader/Mod.hpp>
 #include <Geode/loader/Priority.hpp>
@@ -142,6 +143,7 @@ namespace imeslib::vfx {
         bool isPaused() const;
         bool isSuppressed() const;
         void setPersist(bool persist = true) const;
+        void setAnchor(geode::WeakRef<GameObject> obj) const;
         void setPriority(int priority = geode::Priority::Normal) const;
         void setPriorityAfter(std::string id) const;
         void setPriorityBefore(std::string id) const;
@@ -219,6 +221,7 @@ namespace imeslib::vfx {
         GEODE_EVENT_EXPORT(bool, isPaused, (Fx fx), (fx));
         GEODE_EVENT_EXPORT(bool, isSuppressed, (Fx fx), (fx));
         GEODE_EVENT_EXPORT(void, setPersist, (Fx fx, bool persist), (fx, persist));
+        GEODE_EVENT_EXPORT(void, setAnchor, (Fx fx, geode::WeakRef<GameObject> obj), (fx, obj));
         GEODE_EVENT_EXPORT(void, setPriority, (Fx fx, int priority), (fx, priority));
         GEODE_EVENT_EXPORT(void, setPriorityAfter, (Fx fx, std::string id), (fx, id));
         GEODE_EVENT_EXPORT(void, setPriorityBefore, (Fx fx, std::string id), (fx, id));
@@ -292,6 +295,10 @@ namespace imeslib::vfx {
 
     inline void Fx::setPersist(bool persist) const {
         detail::setPersist(*this, persist);
+    }
+
+    inline void Fx::setAnchor(geode::WeakRef<GameObject> obj) const {
+        detail::setAnchor(*this, std::move(obj));
     }
 
     inline void Fx::setPriority(int priority) const {

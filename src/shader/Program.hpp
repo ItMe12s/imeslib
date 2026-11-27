@@ -28,6 +28,8 @@ namespace imeslib {
         GLint sceneTexel = -1;
         GLint transparent = -1;
         GLint intensity = -1;
+        GLint anchor = -1;
+        GLint zoom = -1;
     };
 
     struct Program {

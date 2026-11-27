@@ -27,6 +27,26 @@ namespace imeslib {
         });
     }
 
+    static void updateAnchor(Slot& slot) {
+        slot.anchorUv = CCPoint(0.5f, 0.5f);
+        slot.zoom = 1.f;
+        auto object = slot.anchor.lock();
+        auto game = GJBaseGameLayer::get();
+        if (!object || !game || !object->getParent()) return;
+        auto size = CCDirector::get()->getWinSize();
+        auto center = CCPoint(size) * 0.5f;
+        auto point = object->getParent()->convertToWorldSpace(object->getPosition());
+        auto radians = CC_DEGREES_TO_RADIANS(game->m_gameState.m_cameraAngle);
+        slot.anchorUv = point.rotateByAngle(center, -radians) / CCPoint(size);
+        slot.zoom = std::abs(game->m_objectLayer->getScaleY());
+    }
+
+    static void updateAnchors() {
+        for (auto& slot : slots) {
+            if (slot.alive) updateAnchor(slot);
+        }
+    }
+
     static void reapTargets() {
         auto layer = GJBaseGameLayer::get();
         auto gameDied = seenGame && seenGame != layer;
@@ -62,6 +82,7 @@ namespace imeslib {
         // dt is scaled by time warp, the director delta is not
         void update(float) override {
             reapTargets();
+            updateAnchors();
             auto delta = std::min(CCDirector::get()->getDeltaTime(), maxDelta);
             auto game = std::min(gameDelta, maxDelta);
             gameDelta = 0.f;
@@ -94,7 +115,9 @@ namespace imeslib {
 class $modify(ClockGame, GJBaseGameLayer) {
     void update(float dt) {
         GJBaseGameLayer::update(dt);
-        if (this == GJBaseGameLayer::get()) imeslib::gameDelta += dt;
+        if (this != GJBaseGameLayer::get()) return;
+        imeslib::gameDelta += dt;
+        imeslib::updateAnchors();
     }
 };
 

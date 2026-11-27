@@ -51,6 +51,8 @@ namespace imeslib {
         "uniform vec2 u_sceneTexel;\n"
         "uniform bool u_transparent;\n"
         "uniform float u_intensity;\n"
+        "uniform vec2 u_anchor;\n"
+        "uniform float u_zoom;\n"
         "varying vec2 v_uv;\n"
         "vec4 sceneAt(vec2 uv) {\n"
         "    vec4 c = texture2D(u_scene, uv);\n"
@@ -105,7 +107,7 @@ namespace imeslib {
         "    gl_FragColor = color;\n"
         "}\n";
 
-    constexpr std::array<std::string_view, 10> builtinUniforms = {
+    constexpr std::array<std::string_view, 12> builtinUniforms = {
         "u_scene",
         "u_input",
         "u_prev",
@@ -116,6 +118,8 @@ namespace imeslib {
         "u_sceneTexel",
         "u_transparent",
         "u_intensity",
+        "u_anchor",
+        "u_zoom",
     };
 
     // Compile helpers
@@ -369,6 +373,8 @@ namespace imeslib {
             .sceneTexel = location("u_sceneTexel"),
             .transparent = location("u_transparent"),
             .intensity = location("u_intensity"),
+            .anchor = location("u_anchor"),
+            .zoom = location("u_zoom"),
         };
         if (auto limits = checkLimits(uniforms, builtins.prev != -1, material); !limits) {
             ccGLDeleteProgram(program);
