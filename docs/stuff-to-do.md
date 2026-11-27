@@ -389,7 +389,7 @@ namespace imeslib::vfx {
 
 - [ ] Anchor to `GameObject` / `PlayerObject`
 - [ ] Anchor uniforms `u_anchor`, `u_zoom`
-- [ ] Music time mode
+- [ ] ~~Music time mode~~
 - [ ] Blend modes
 - [ ] God rays graph
 - [ ] Steps take an optional `input` (scene or an earlier step)
@@ -402,9 +402,9 @@ namespace imeslib::vfx {
 - [ ] Earlier readers get last frame's output
 - [ ] ~~Tween sequences via `CCSequence`, `CCDelayTime`, `CCCallFunc`~~
 - [ ] ~~No custom keyframe system~~
-- [ ] Accessibility setting for intensity (?)
-- [ ] Accessibility setting to reduce flashes (?)
-- [ ] Accessibility setting to disable all (?)
+- [ ] ~~Accessibility setting for intensity (?)~~
+- [ ] ~~Accessibility setting to reduce flashes (?)~~
+- [ ] ~~Accessibility setting to disable all (?)~~
 - [ ] ~~Debug node via `devtools::registerNode` (optional `geode.devtools`, no page API)~~
 - [ ] ~~Per-fx GPU timings in the debug node~~
 - [ ] Move LuauAPI's `CCViewportFrame` (`src/render3d/viewport`) into imeslib
