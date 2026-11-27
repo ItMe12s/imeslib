@@ -2,6 +2,7 @@
 
 #include "fx/Params.hpp"
 #include "shader/Loader.hpp"
+#include "shader/Registry.hpp"
 
 #include <Geode/Geode.hpp>
 #include <algorithm>
@@ -117,8 +118,8 @@ namespace imeslib {
                 restoreMaterial(fx, slot, material->node.lock().data());
         }
         if (slot.material->program.name) {
-            if (slot.material->loads == registry.at(slot.steps[0]).loads)
-                pool[slot.steps[0]].push_back(std::move(*slot.material));
+            if (slot.material->loads == registry.at(slot.passes[0].shader).loads)
+                pool[slot.passes[0].shader].push_back(std::move(*slot.material));
             else dropProgram(*slot.material, true);
         }
         slot.material.reset();
@@ -159,7 +160,7 @@ namespace imeslib {
     void rebuildMaterials() {
         for (auto& slot : slots) {
             if (!slot.alive || !slot.material) continue;
-            auto const& shader = slot.steps[0];
+            auto const& shader = slot.passes[0].shader;
             auto compiled = compileFile(registry.at(shader).file, shader);
             if (!compiled) log::error("{}", compiled.unwrapErr());
             auto program = std::move(compiled).unwrapOr(Program{});

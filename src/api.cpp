@@ -1,14 +1,18 @@
 #define GEODE_DEFINE_EVENT_EXPORTS
 #include "fx/Material.hpp"
 #include "fx/Params.hpp"
-#include "fx/Registry.hpp"
+#include "fx/Slot.hpp"
 #include "fx/Tween.hpp"
 #include "render/Capture.hpp"
+#include "render/Context.hpp"
 #include "shader/Graph.hpp"
 #include "shader/Loader.hpp"
+#include "shader/Registry.hpp"
+#include "shader/Uniform.hpp"
 #include "vfx.hpp"
 
 #include <algorithm>
+#include <ranges>
 #include <set>
 #include <string_view>
 #include <utility>
@@ -37,7 +41,13 @@ namespace imeslib {
 
     void warnOnce(Slot const& slot, std::string_view what, std::string_view key) {
         if (firstTime(fmt::format("{} {} {}", slot.created, what, key)))
-            log::warn("{} ({}): {} {}", slot.steps, slot.owner->getID(), what, key);
+            log::warn(
+                "{} ({}): {} {}",
+                slot.passes | std::views::transform(&PassInfo::shader),
+                slot.owner->getID(),
+                what,
+                key
+            );
     }
 
     static void sendState(vfx::Fx fx, vfx::State state) {
@@ -72,6 +82,7 @@ namespace imeslib {
         return !node || node->lock().data() == nodeOf(b)->lock().data();
     }
 
+    // Suppression
     static std::map<uint64_t, std::pair<Mod*, vfx::Filter>> suppressions;
     static uint64_t suppressionCounter = 0;
 
@@ -79,8 +90,8 @@ namespace imeslib {
         return (filter.self && slot.owner == caller) || (filter.others && slot.owner != caller) ||
             std::ranges::contains(filter.mods, slot.owner->getID().view()) ||
             (!slot.graph.empty() && std::ranges::contains(filter.shaders, slot.graph)) ||
-            std::ranges::any_of(slot.steps, [&](std::string const& step) {
-                   return std::ranges::contains(filter.shaders, step);
+            std::ranges::any_of(slot.passes, [&](PassInfo const& pass) {
+                   return std::ranges::contains(filter.shaders, pass.shader);
                });
     }
 
@@ -100,6 +111,51 @@ namespace imeslib {
         refreshCapture();
         for (auto [fx, suppressed] : changes)
             sendState(fx, suppressed ? vfx::State::Suppressed : vfx::State::Released);
+    }
+
+    // Slots
+    static Result<vfx::Fx> makeSlot(
+        Mod* caller, std::vector<PassInfo> passes, std::string graphName, vfx::ParamInfos infos,
+        vfx::Params params
+    ) {
+        vfx::Params defaults;
+        for (auto& info : infos)
+            defaults.emplace_back(std::move(info.name), std::move(info.value));
+        std::optional<MaterialProgram> material;
+        if (passes[0].program->material) {
+            GEODE_UNWRAP_INTO(material, takeMaterial(passes[0].shader));
+        }
+
+        static uint64_t counter = 0;
+        auto slot = std::ranges::find(slots, false, &Slot::alive);
+        if (slot == slots.end()) slot = slots.emplace(slots.end());
+        *slot = {
+            .passes = std::move(passes),
+            .graph = std::move(graphName),
+            .owner = caller,
+            .params = std::move(defaults),
+            .gen = slot->gen,
+            .alive = true,
+            .created = ++counter,
+            .material = std::move(material),
+        };
+        auto fx = handleOf(*slot);
+        refreshSuppression();
+        vfx::detail::set(fx, std::move(params));
+        return Ok(fx);
+    }
+
+    static Result<vfx::Fx> startPlay(float duration, auto&& create, vfx::Target target) {
+        if (!(duration > 0.f)) return Err("play duration must be positive");
+        GEODE_UNWRAP_INTO(auto fx, create());
+        if (std::holds_alternative<vfx::Material>(target) != find(fx)->material.has_value()) {
+            destroyFx(fx);
+            return Err("target doesn't match the shader kind");
+        }
+        find(fx)->lifetime = duration;
+        vfx::detail::addTarget(fx, std::move(target));
+        vfx::detail::show(fx, {.time = 0.f});
+        return Ok(fx);
     }
 } // namespace imeslib
 
@@ -140,7 +196,7 @@ std::vector<std::string> imeslib::vfx::list() {
             fx.push_back(
                 fmt::format(
                     "{} #{} ({}) {} targets {}",
-                    slots[i].steps,
+                    slots[i].passes | std::views::transform(&PassInfo::shader),
                     i + 1,
                     slots[i].owner->getID(),
                     slots[i].shown ? "shown" : "hidden",
@@ -151,59 +207,21 @@ std::vector<std::string> imeslib::vfx::list() {
     return fx;
 }
 
-namespace imeslib {
-
-    static Result<vfx::Fx> makeSlot(
-        Mod* caller, std::vector<std::string> steps, std::vector<Program const*> programs,
-        std::vector<PassInfo> passes, std::string graphName, vfx::ParamInfos infos, vfx::Params params
-    ) {
-        vfx::Params defaults;
-        for (auto& info : infos)
-            defaults.emplace_back(std::move(info.name), std::move(info.value));
-        std::optional<MaterialProgram> material;
-        if (programs[0]->material) {
-            GEODE_UNWRAP_INTO(material, takeMaterial(steps[0]));
-        }
-
-        static uint64_t counter = 0;
-        auto slot = std::ranges::find(slots, false, &Slot::alive);
-        if (slot == slots.end()) slot = slots.emplace(slots.end());
-        *slot = {
-            .steps = std::move(steps),
-            .programs = std::move(programs),
-            .passes = std::move(passes),
-            .graph = std::move(graphName),
-            .owner = caller,
-            .params = std::move(defaults),
-            .gen = slot->gen,
-            .alive = true,
-            .created = ++counter,
-            .material = std::move(material),
-        };
-        auto fx = handleOf(*slot);
-        refreshSuppression();
-        vfx::detail::set(fx, std::move(params));
-        return Ok(fx);
-    }
-} // namespace imeslib
-
 Result<imeslib::vfx::Fx> imeslib::vfx::detail::create(Mod* caller, std::string shader, Params params) {
     if (reloading) return Err("GL context is reloading");
     if (isGraph(shader)) {
         GEODE_UNWRAP_INTO(auto graph, expandGraph(shader, registry.at(shader).file));
         return imeslib::makeSlot(
-            caller,
-            std::move(graph.steps),
-            std::move(graph.programs),
-            std::move(graph.passes),
-            shader,
-            std::move(graph.infos),
-            std::move(params)
+            caller, std::move(graph.passes), shader, std::move(graph.infos), std::move(params)
         );
     }
     GEODE_UNWRAP_INTO(auto program, compiled(shader));
     return imeslib::makeSlot(
-        caller, {std::move(shader)}, {program}, {PassInfo{"0"}}, {}, program->defaults, std::move(params)
+        caller,
+        {PassInfo{.shader = std::move(shader), .program = program, .name = "0"}},
+        {},
+        program->defaults,
+        std::move(params)
     );
 }
 
@@ -213,31 +231,9 @@ Result<imeslib::vfx::Fx> imeslib::vfx::detail::createGraph(
     if (reloading) return Err("GL context is reloading");
     GEODE_UNWRAP_INTO(auto graph, expandPasses(passes, caller->getID()));
     return imeslib::makeSlot(
-        caller,
-        std::move(graph.steps),
-        std::move(graph.programs),
-        std::move(graph.passes),
-        {},
-        std::move(graph.infos),
-        std::move(params)
+        caller, std::move(graph.passes), {}, std::move(graph.infos), std::move(params)
     );
 }
-
-namespace imeslib {
-
-    static Result<vfx::Fx> startPlay(float duration, auto&& create, vfx::Target target) {
-        if (!(duration > 0.f)) return Err("play duration must be positive");
-        GEODE_UNWRAP_INTO(auto fx, create());
-        if (std::holds_alternative<vfx::Material>(target) != find(fx)->material.has_value()) {
-            destroyFx(fx);
-            return Err("target doesn't match the shader kind");
-        }
-        find(fx)->lifetime = duration;
-        vfx::detail::addTarget(fx, std::move(target));
-        vfx::detail::show(fx, {.time = 0.f});
-        return Ok(fx);
-    }
-} // namespace imeslib
 
 Result<imeslib::vfx::Fx> imeslib::vfx::detail::play(
     Mod* caller, std::string shader, Target target, Params params, float duration
@@ -385,7 +381,7 @@ imeslib::vfx::Param imeslib::vfx::detail::param(Fx fx, std::string key) {
         imeslib::warnOnce(*slot, "unknown uniform", key);
         return {};
     }
-    auto const& uniforms = slot->programs[target->first]->uniforms;
+    auto const& uniforms = slot->passes[target->first].program->uniforms;
     auto uniform = uniforms.find(target->second);
     if (uniform == uniforms.end()) {
         imeslib::warnOnce(*slot, "unknown uniform", key);

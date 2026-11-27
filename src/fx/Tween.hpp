@@ -1,6 +1,6 @@
 #pragma once
 
-#include "fx/Registry.hpp"
+#include "fx/Slot.hpp"
 
 #include <optional>
 

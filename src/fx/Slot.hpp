@@ -1,5 +1,6 @@
 #pragma once
 
+#include "shader/Graph.hpp"
 #include "shader/Program.hpp"
 #include "vfx.hpp"
 
@@ -13,20 +14,6 @@
 namespace imeslib {
 
     // Types
-    struct Shader {
-        std::string file;
-        Program program;
-        bool graph = false;
-        uint32_t loads = 0;
-    };
-
-    struct PassInfo {
-        std::string name;
-        float scale = 1.f;
-        std::vector<std::pair<std::string, size_t>> inputs;
-        GLenum filter = GL_LINEAR;
-    };
-
     struct Sampler {
         geode::Ref<cocos2d::CCTexture2D> texture;
         std::array<float, 4> rect = {};
@@ -48,8 +35,6 @@ namespace imeslib {
     };
 
     struct Slot {
-        std::vector<std::string> steps;
-        std::vector<Program const*> programs;
         std::vector<PassInfo> passes;
         std::string graph;
         geode::Mod* owner = nullptr;
@@ -79,8 +64,7 @@ namespace imeslib {
         std::optional<MaterialProgram> material;
     };
 
-    // Registry
-    inline std::map<std::string, Shader> registry;
+    // Slots
     inline std::vector<Slot> slots;
 
     inline Slot* find(vfx::Fx fx) {

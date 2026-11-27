@@ -1,11 +1,11 @@
 #include "shader/Graph.hpp"
 
-#include "fx/Params.hpp"
 #include "shader/Loader.hpp"
+#include "shader/Registry.hpp"
 #include "shader/Sidecar.hpp"
+#include "shader/Uniform.hpp"
 
 #include <Geode/Geode.hpp>
-#include <Geode/utils/file.hpp>
 #include <algorithm>
 #include <string>
 #include <utility>
@@ -50,15 +50,11 @@ namespace imeslib {
         return Ok();
     }
 
-    static std::string qualified(std::string const& shader, std::string const& mod) {
-        return shader.contains('/') ? shader : fmt::format("{}/{}", mod, shader);
-    }
-
     static Result<> readPass(
         vfx::Pass const& pass, size_t index, bool last, std::string const& mod, Expanded& out,
         std::vector<vfx::ParamInfos>& params
     ) {
-        PassInfo info{std::to_string(index)};
+        PassInfo info{.name = std::to_string(index)};
         if (!pass.name.empty()) {
             if (pass.name.contains('.')) return Err("bad name");
             info.name = pass.name;
@@ -68,7 +64,7 @@ namespace imeslib {
             names.push_back(done.name);
         if (std::ranges::contains(names, info.name)) return Err("duplicate pass name");
         if (pass.shader.empty()) return Err("missing shader");
-        auto shader = qualified(pass.shader, mod);
+        auto shader = qualify(pass.shader, mod);
         if (isGraph(shader)) return Err("graphs can't be passes");
         GEODE_UNWRAP_INTO(auto program, compiled(shader));
         if (program->material) return Err("material shaders can't be passes");
@@ -79,8 +75,8 @@ namespace imeslib {
         GEODE_UNWRAP(readInputs(pass.inputs, *program, names, info));
         auto infos = program->defaults;
         GEODE_UNWRAP(readParams(pass.params, *program, info, infos));
-        out.steps.push_back(std::move(shader));
-        out.programs.push_back(program);
+        info.shader = std::move(shader);
+        info.program = program;
         out.passes.push_back(std::move(info));
         params.push_back(std::move(infos));
         return Ok();
@@ -115,7 +111,7 @@ namespace imeslib {
         }
         if (json.contains("params")) {
             if (!json["params"].isObject()) return Err("params is not an object");
-            auto shader = qualified(pass.shader, mod);
+            auto shader = qualify(pass.shader, mod);
             if (isGraph(shader)) return Ok(std::move(pass));
             GEODE_UNWRAP_INTO(auto program, compiled(shader));
             for (auto const& item : json["params"]) {
@@ -141,22 +137,15 @@ namespace imeslib {
     }
 
     // Graph
-    bool isGraph(std::string const& name) {
-        auto entry = registry.find(name);
-        return entry != registry.end() && entry->second.graph;
-    }
-
     Result<Expanded> expandGraph(std::string const& name, std::string const& file) {
         auto path = CCFileUtils::get()->fullPathForFilename(file.c_str(), true);
-        GEODE_UNWRAP_INTO(auto json, file::readJson(path).mapErr([&](auto const& e) {
-            return fmt::format("{}: {}", path, e);
-        }));
+        GEODE_UNWRAP_INTO(auto json, readJsonFile(path));
         if (!json.isObject()) return Err("{}: root is not an object", path);
         if (auto fields = checkFields(json, {"passes"}); !fields)
             return Err("{}: {}", path, fields.unwrapErr());
         if (!json["passes"].isArray() || json["passes"].size() == 0)
             return Err("{}: passes is not a non-empty array", path);
-        auto mod = name.substr(0, name.find('/'));
+        auto mod = std::string(modOf(name));
         std::vector<vfx::Pass> passes;
         for (auto const& item : json["passes"]) {
             auto pass = readJsonPass(item, mod);

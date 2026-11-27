@@ -1,6 +1,6 @@
 #include "fx/Tween.hpp"
 
-#include "fx/Registry.hpp"
+#include "fx/Slot.hpp"
 
 #include <Geode/Geode.hpp>
 #include <algorithm>

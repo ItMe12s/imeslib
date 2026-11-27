@@ -1,8 +1,11 @@
+#include "render/Context.hpp"
+
 #include "fx/Material.hpp"
-#include "fx/Registry.hpp"
+#include "fx/Slot.hpp"
 #include "render/Capture.hpp"
 #include "render/Gl.hpp"
 #include "shader/Loader.hpp"
+#include "shader/Registry.hpp"
 
 #include <Geode/Geode.hpp>
 #include <Geode/cocos/include/CCEventType.h>
@@ -30,7 +33,7 @@ namespace imeslib {
     static void rebuildGl() {
         for (auto& [name, shader] : registry) {
             auto used = std::ranges::any_of(slots, [&](Slot const& slot) {
-                return slot.alive && std::ranges::contains(slot.steps, name);
+                return slot.alive && std::ranges::contains(slot.passes, name, &PassInfo::shader);
             });
             if (!used) continue;
             auto program = compileFile(shader.file, name);

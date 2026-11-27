@@ -1,166 +1,38 @@
 #include "render/Capture.hpp"
 
-#include "fx/Params.hpp"
-#include "fx/Registry.hpp"
+#include "fx/Slot.hpp"
+#include "render/CaptureState.hpp"
+#include "render/Context.hpp"
 #include "render/Gl.hpp"
-#include "shader/Loader.hpp"
 
 #include <Geode/Geode.hpp>
-#include <Geode/modify/CCNode.hpp>
-#include <Geode/modify/GJBaseGameLayer.hpp>
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <deque>
 #include <limits>
-#include <map>
 #include <optional>
 #include <ranges>
 #include <set>
-#include <unordered_map>
+#include <string>
 #include <unordered_set>
 #include <utility>
+#include <variant>
 #include <vector>
-
-#ifdef GEODE_IS_MOBILE
-    #include <Geode/modify/CCEGLViewProtocol.hpp>
-#else
-    #include <Geode/modify/CCEGLView.hpp>
-#endif
 
 using namespace geode::prelude;
 
 namespace imeslib {
 
     // State
-    struct Prev {
-        std::array<RenderTarget, 2> targets;
-        std::array<GLsizei, 2> size = {};
-        uint32_t gen = 0;
-        unsigned frame = 0;
-    };
-
-    struct Kept {
-        RenderTarget target;
-        std::optional<size_t> prevStep;
-        uint32_t gen = 0;
-        unsigned frame = 0;
-    };
-
-    struct Pooled {
-        RenderTarget target;
-        GLsizei w = 0;
-        GLsizei h = 0;
-        unsigned frame = 0;
-        bool busy = false;
-    };
-
-    using PrevKey = std::pair<size_t, size_t>;
-
-    struct Capture {
-        RenderTarget target;
-        std::deque<Pooled> pool;
-        std::map<PrevKey, Prev> prevs;
-        std::map<size_t, Kept> kept;
-        RenderTarget output;
-        GLuint view = 0;
-        unsigned viewFrame = 0;
-        bool capturing = false;
-    };
-
-    struct Rect {
-        GLint x;
-        GLint y;
-        GLsizei w;
-        GLsizei h;
-    };
-
-    struct Active {
-        GLuint framebuffer;
-        std::array<GLint, 4> viewport;
-        std::array<GLint, 2> offset;
-        std::array<float, 2> scale;
-    };
-
-    enum class Backdrop {
-        Caller,
-        Black,
-        Transparent
-    };
-
-    enum class Upscaler {
-        Nearest,
-        Bilinear,
-        Fsr
-    };
-
-#ifdef GEODE_IS_MOBILE
-    using ScissorView = CCEGLViewProtocol;
-    constexpr auto scissorName = "cocos2d::CCEGLViewProtocol::setScissorInPoints";
-    constexpr auto viewportName = "cocos2d::CCEGLViewProtocol::setViewPortInPoints";
-#else
-    using ScissorView = CCEGLView;
-    constexpr auto scissorName = "cocos2d::CCEGLView::setScissorInPoints";
-    constexpr auto viewportName = "cocos2d::CCEGLView::setViewPortInPoints";
-#endif
-
     static bool queued = false;
-    static Hook* sceneHook = nullptr;
-    static Hook* gameHook = nullptr;
-    static Hook* scissorHook = nullptr;
-    static Hook* viewportHook = nullptr;
-    static Capture sceneCapture;
-    static Capture worldCapture;
-    static Capture hudCapture;
-    static Capture gameCapture;
-    static std::unordered_map<CCNode*, Capture> nodeCaptures;
     static std::optional<std::array<GLsizei, 2>> captureSize;
-    static Program copyProgram;
-    static bool copyFailed = false;
-    static bool ssaaFailed = false;
-    static bool fsrFailed = false;
     static Capture const* drawing = nullptr;
-    static float worldScale = 1.f;
-    static Upscaler upscaler = Upscaler::Bilinear;
-    static float fsrStrength = 1.f;
-    static std::optional<Active> active;
     static GLint maxTexture = 0;
     static std::array<GLint, 2> maxViewport = {};
     static bool clampLogged = false;
 
     // Chain
-    struct Pass {
-        Program const* program;
-        size_t index;
-        uint32_t gen;
-        size_t step;
-        bool last;
-        size_t first;
-        float scale;
-        GLenum filter;
-
-        Slot const& slot() const {
-            return slots[index];
-        }
-
-        bool live() const {
-            return slot().alive && slot().gen == gen;
-        }
-    };
-
-    template <class T>
-    static bool holds(vfx::Target const& target) {
-        return std::holds_alternative<T>(target);
-    }
-
-    static auto isGame(bool hud) {
-        return [hud](vfx::Target const& target) {
-            auto game = std::get_if<vfx::Game>(&target);
-            return game && game->hud == hud;
-        };
-    }
-
-    static std::vector<Pass> chainOf(auto&& match) {
+    std::vector<Pass> chainOf(geode::FunctionRef<bool(vfx::Target const&)> match) {
         static std::vector<Slot const*> found;
         static std::vector<std::pair<int, Slot const*>> ranked;
         found.clear();
@@ -188,8 +60,8 @@ namespace imeslib {
         std::vector<Pass> passes;
         for (auto slot : ranked | std::views::values) {
             auto start = passes.size();
-            for (size_t step = 0; step < slot->steps.size(); step++) {
-                auto const& program = *slot->programs[step];
+            for (size_t step = 0; step < slot->passes.size(); step++) {
+                auto const& program = *slot->passes[step].program;
                 if (!program.name) {
                     passes.resize(start);
                     break;
@@ -199,7 +71,7 @@ namespace imeslib {
                     static_cast<size_t>(slot - slots.data()),
                     slot->gen,
                     step,
-                    step + 1 == slot->steps.size(),
+                    step + 1 == slot->passes.size(),
                     start,
                     slot->passes[step].scale,
                     slot->passes[step].filter,
@@ -209,13 +81,13 @@ namespace imeslib {
         return passes;
     }
 
-    static bool anyShown(auto&& match) {
+    static bool anyShown(geode::FunctionRef<bool(vfx::Target const&)> match) {
         return std::ranges::any_of(slots, [&](Slot const& slot) {
             return isActive(slot) && std::ranges::any_of(slot.targets, match);
         });
     }
 
-    static bool anyView(std::optional<bool> hud = std::nullopt) {
+    bool anyView(std::optional<bool> hud) {
         return std::ranges::any_of(slots, [&](Slot const& slot) {
             return isActive(slot) && std::ranges::any_of(slot.params, [&](auto const& param) {
                        auto texture = std::get_if<vfx::Texture>(&param.second);
@@ -263,146 +135,6 @@ namespace imeslib {
             }
         }
         return wanted;
-    }
-
-    // Composite
-    static void setDrawState() {
-        glDisable(GL_SCISSOR_TEST);
-        glDisable(GL_DEPTH_TEST);
-        glDisable(GL_STENCIL_TEST);
-        glDisable(GL_CULL_FACE);
-        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-        ccGLBlendFunc(GL_ONE, GL_ZERO);
-        glDisable(GL_BLEND);
-    }
-
-    struct Out {
-        RenderTarget* target = nullptr;
-        Pooled* pooled = nullptr;
-        GLenum filter = GL_LINEAR;
-    };
-
-    static std::array<GLsizei, 2> passSize(Pass const& pass, GLsizei w, GLsizei h) {
-        auto scaled = [&](GLsizei n) {
-            return std::max(1, static_cast<GLsizei>(std::ceil(static_cast<float>(n) * pass.scale)));
-        };
-        return {scaled(w), scaled(h)};
-    }
-
-    static void bindOut(GLint unit, Out const& out) {
-        ccGLBindTexture2DN(unit, out.target->texture());
-        out.target->setFilter(out.filter, unit);
-    }
-
-    static void drawPass(
-        Pass const& pass, std::vector<Out> const& outs, Out const& source, Out const& input,
-        Out const& prev, GLsizei w, GLsizei h, bool transparent, std::array<float, 4> const& screen
-    ) {
-        static Slot const dead;
-        auto live = pass.live();
-        auto const& slot = live ? pass.slot() : dead;
-        auto program = pass.program->name;
-        auto const& builtins = pass.program->builtins;
-        ccGLUseProgram(program);
-        auto unit = uploadParams(slot, *pass.program, pass.step);
-        glUniform1i(builtins.scene, 0);
-        if (input.target == source.target) glUniform1i(builtins.input, 0);
-        else {
-            bindOut(inputUnit, input);
-            glUniform1i(builtins.input, inputUnit);
-        }
-        if (builtins.prev != -1) {
-            if (prev.target) bindOut(prevUnit, prev);
-            glUniform1i(builtins.prev, prev.target ? prevUnit : clearUnit);
-        }
-        if (live) {
-            for (auto const& [name, step] : slot.passes[pass.step].inputs) {
-                auto uniform = pass.program->uniforms.find(name);
-                if (uniform == pass.program->uniforms.end()) continue;
-                if (unit >= inputUnit) {
-                    warnOnce(slot, "no texture unit for", name);
-                    glUniform1i(uniform->second.location, clearUnit);
-                    continue;
-                }
-                bindOut(unit, outs[pass.first + step]);
-                glUniform1i(uniform->second.location, unit++);
-            }
-        }
-        auto [sw, sh] = source.target->size();
-        glUniform2f(builtins.resolution, static_cast<float>(w), static_cast<float>(h));
-        glUniform2f(builtins.texel, 1.f / static_cast<float>(w), 1.f / static_cast<float>(h));
-        glUniform2f(builtins.sceneTexel, 1.f / static_cast<float>(sw), 1.f / static_cast<float>(sh));
-        glUniform1f(builtins.time, slot.time);
-        glUniform1f(builtins.delta, slot.delta);
-        glUniform1i(builtins.transparent, transparent);
-        glUniform1f(builtins.intensity, !live ? 0.f : pass.last ? slot.fade : 1.f);
-        glUniform1i(builtins.blend, pass.last ? static_cast<int>(slot.blend) : 0);
-        glUniform2f(
-            builtins.anchor,
-            slot.anchorUv.x * screen[2] + screen[0],
-            slot.anchorUv.y * screen[3] + screen[1]
-        );
-        glUniform1f(builtins.zoom, slot.zoom);
-        bindOut(0, source);
-        drawQuad();
-    }
-
-    static bool copyReady() {
-        if (copyProgram.name || copyFailed) return copyProgram.name != 0;
-        auto program = compileProgram("vec4 effect(vec4 scene, vec2 uv) {\n    return scene;\n}\n");
-        if (!program) log::error("copy program failed: {}", program.unwrapErr());
-        copyFailed = !program;
-        copyProgram = std::move(program).unwrapOr(Program{});
-        return copyProgram.name != 0;
-    }
-
-    static Program const& scaleProgram(std::string const& name, bool& failed) {
-        if (!failed) {
-            auto program = compiled(name);
-            if (program) return *program.unwrap();
-            log::error("{} program failed: {}", name, program.unwrapErr());
-            failed = true;
-        }
-        return copyProgram;
-    }
-
-    static void drawCopy(
-        Program const& program, RenderTarget const& source, GLsizei w, GLsizei h, bool transparent
-    ) {
-        auto const& builtins = program.builtins;
-        auto [sw, sh] = source.size();
-        ccGLUseProgram(program.name);
-        glUniform1i(builtins.scene, 0);
-        glUniform1i(builtins.input, 0);
-        glUniform2f(builtins.resolution, static_cast<float>(w), static_cast<float>(h));
-        glUniform2f(builtins.texel, 1.f / static_cast<float>(w), 1.f / static_cast<float>(h));
-        glUniform2f(builtins.sceneTexel, 1.f / static_cast<float>(sw), 1.f / static_cast<float>(sh));
-        glUniform1i(builtins.transparent, transparent);
-        glUniform1f(builtins.intensity, 1.f);
-        glUniform1i(builtins.blend, 0);
-        ccGLBindTexture2DN(0, source.texture());
-        drawQuad();
-    }
-
-    static void resolve(RenderTarget& source, GLsizei w, GLsizei h, bool transparent) {
-        auto [sw, sh] = source.size();
-        if (sw == w && sh == h) return drawCopy(copyProgram, source, w, h, transparent);
-        auto larger = sw >= w && sh >= h;
-        auto nearest = !larger && upscaler == Upscaler::Nearest;
-        Program const* program = &copyProgram;
-        if (larger) program = &scaleProgram("imes.imeslib/ssaa", ssaaFailed);
-        else if (upscaler == Upscaler::Fsr) {
-            program = &scaleProgram("imes.imeslib/fsr", fsrFailed);
-            if (auto strength = program->uniforms.find("strength");
-                strength != program->uniforms.end()) {
-                ccGLUseProgram(program->name);
-                glUniform1f(strength->second.location, fsrStrength);
-            }
-        }
-        ccGLBindTexture2DN(0, source.texture());
-        source.setFilter(nearest ? GL_NEAREST : GL_LINEAR, 0);
-        drawCopy(*program, source, w, h, transparent);
-        if (nearest) source.setFilter(GL_LINEAR, 0);
     }
 
     // Prev
@@ -463,10 +195,6 @@ namespace imeslib {
     }
 
     // Capture
-    static GLint scaledBy(float n, float factor) {
-        return static_cast<GLint>(std::lround(n * factor));
-    }
-
     static std::array<GLsizei, 2> internalSize(GLsizei w, GLsizei h, float scale) {
         if (!maxTexture) {
             glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTexture);
@@ -484,29 +212,21 @@ namespace imeslib {
         return {std::max(1, scaledBy(w, fit)), std::max(1, scaledBy(h, fit))};
     }
 
-    static void capture(
-        Capture& state, std::vector<Pass> const& chain, Backdrop backdrop, std::optional<Rect> area,
-        auto&& visit, bool keep = false, float scale = 1.f
-    ) {
-        if (reloading) return visit();
-        keep = keep && copyReady();
-        if (scale != 1.f && !copyReady()) scale = 1.f;
-        if (state.capturing) return visit();
-        if (chain.empty() && !keep && scale == 1.f) {
-            if (!state.pool.empty() || !state.kept.empty())
-                trimPool(state, CCDirector::get()->getTotalFrames());
-            return visit();
-        }
+    struct Geometry {
+        Rect rect;
+        GLsizei w;
+        GLsizei h;
+        std::array<float, 4> screen;
+        bool internal;
+        GLsizei iw;
+        GLsizei ih;
+        float sx;
+        float sy;
+        std::array<GLint, 4> view;
+    };
 
-        GlGuard guard;
-        GLint stencilRef = 0;
-        auto framebuffer = guard.framebuffer();
+    static Geometry geometryOf(GlGuard const& guard, std::optional<Rect> area, float scale) {
         auto const& vp = guard.viewport();
-        auto const& scissor = guard.scissor();
-        auto const& clear = guard.clearColor();
-        auto scissored = guard.enabled(GL_SCISSOR_TEST);
-        auto stenciled = guard.enabled(GL_STENCIL_TEST);
-        if (stenciled) glGetIntegerv(GL_STENCIL_REF, &stencilRef);
         auto rect = area.value_or(Rect{0, 0, vp[0] + vp[2], vp[1] + vp[3]});
         auto w = rect.w;
         auto h = rect.h;
@@ -528,8 +248,66 @@ namespace imeslib {
             scaledBy(vp[2], sx),
             scaledBy(vp[3], sy)
         };
+        return {rect, w, h, screen, internal, iw, ih, sx, sy, view};
+    }
 
-        auto ready = state.target.resize(iw, ih, true);
+    static Prev* prevOf(Capture& state, Pass const& pass) {
+        auto entry = state.prevs.find({pass.index, pass.step});
+        if (entry == state.prevs.end()) return nullptr;
+        auto& targets = entry->second.targets;
+        return targets[0].texture() && targets[1].texture() ? &entry->second : nullptr;
+    }
+
+    static Out prevOut(Capture& state, Pass const& pass, unsigned frame) {
+        auto prev = prevOf(state, pass);
+        return prev ? Out{&prev->targets[frame % 2], nullptr, pass.filter} : Out{};
+    }
+
+    static void lastReads(std::vector<Pass> const& chain, std::vector<size_t>& lastRead) {
+        for (size_t i = 0; i < chain.size(); i++) {
+            auto const& pass = chain[i];
+            if (i > 0) lastRead[i - 1] = i;
+            if (pass.first > 0) lastRead[pass.first - 1] = i;
+            if (!pass.live()) continue;
+            for (auto const& input : pass.slot().passes[pass.step].inputs)
+                lastRead[pass.first + input.second] = i;
+        }
+    }
+
+    static Pooled* pickPooled(Capture& state, std::array<GLsizei, 2> size, unsigned now) {
+        auto free = std::ranges::find_if(state.pool, [&](Pooled const& entry) {
+            return !entry.busy && entry.w == size[0] && entry.h == size[1];
+        });
+        auto entry = free == state.pool.end() ?
+            &state.pool.emplace_back(Pooled{.w = size[0], .h = size[1]}) :
+            &*free;
+        entry->frame = now;
+        if (!entry->target.resize(size[0], size[1])) return nullptr;
+        entry->busy = true;
+        return entry;
+    }
+
+    static Out keptDest(Capture& state, Pass const& pass, std::array<GLsizei, 2> size) {
+        auto& target = state.kept[pass.index].target;
+        return target.resize(size[0], size[1]) ? Out{&target, nullptr, pass.filter} : Out{};
+    }
+
+    static void recordKept(Capture& state, Pass const& pass, Out const& dest, unsigned now) {
+        auto& entry = state.kept[pass.index];
+        if (dest.target == &entry.target) entry.prevStep = std::nullopt;
+        else {
+            entry.prevStep = pass.step;
+            entry.target.release();
+        }
+        entry.gen = pass.gen;
+        entry.frame = now;
+    }
+
+    static bool clearTarget(
+        Capture& state, GlGuard const& guard, Geometry const& g, Backdrop backdrop, GLint stencilRef
+    ) {
+        auto const& clear = guard.clearColor();
+        auto ready = state.target.resize(g.iw, g.ih, true);
         if (ready) {
             state.target.bind();
             state.target.clear(
@@ -539,24 +317,23 @@ namespace imeslib {
                 stencilRef
             );
         }
-        guard.restore();
-        if (!ready) {
-            state.view = 0;
-            return visit();
-        }
+        return ready;
+    }
 
+    static void visitInto(Capture& state, Geometry const& g, bool area, geode::FunctionRef<void()> visit) {
         state.target.bind();
-        glViewport(view[0], view[1], view[2], view[3]);
-        if (area || internal) glDisable(GL_SCISSOR_TEST);
-        auto outerSize = std::exchange(captureSize, std::array{iw, ih});
+        glViewport(g.view[0], g.view[1], g.view[2], g.view[3]);
+        if (area || g.internal) glDisable(GL_SCISSOR_TEST);
+        auto outerSize = std::exchange(captureSize, std::array{g.iw, g.ih});
         auto outer = active.value_or(Active{0, {}, {0, 0}, {1.f, 1.f}});
         auto outerActive = std::exchange(
             active,
             Active{
                 state.target.framebuffer(),
-                view,
-                {scaledBy(outer.offset[0] + rect.x, sx), scaledBy(outer.offset[1] + rect.y, sy)},
-                {outer.scale[0] * sx, outer.scale[1] * sy},
+                g.view,
+                {scaledBy(outer.offset[0] + g.rect.x, g.sx),
+                 scaledBy(outer.offset[1] + g.rect.y, g.sy)},
+                {outer.scale[0] * g.sx, outer.scale[1] * g.sy},
             }
         );
         state.capturing = true;
@@ -565,6 +342,46 @@ namespace imeslib {
         drawing = &state;
         captureSize = outerSize;
         active = outerActive;
+    }
+
+    void capture(
+        Capture& state, std::vector<Pass> const& chain, Backdrop backdrop, std::optional<Rect> area,
+        geode::FunctionRef<void()> visit, bool keep, float scale
+    ) {
+        if (reloading) return visit();
+        keep = keep && copyReady();
+        if (scale != 1.f && !copyReady()) scale = 1.f;
+        if (state.capturing) return visit();
+        if (chain.empty() && !keep && scale == 1.f) {
+            if (!state.pool.empty() || !state.kept.empty())
+                trimPool(state, CCDirector::get()->getTotalFrames());
+            return visit();
+        }
+
+        GlGuard guard;
+        GLint stencilRef = 0;
+        auto framebuffer = guard.framebuffer();
+        auto const& scissor = guard.scissor();
+        auto scissored = guard.enabled(GL_SCISSOR_TEST);
+        auto stenciled = guard.enabled(GL_STENCIL_TEST);
+        if (stenciled) glGetIntegerv(GL_STENCIL_REF, &stencilRef);
+        auto const geometry = geometryOf(guard, area, scale);
+        auto const& rect = geometry.rect;
+        auto w = geometry.w;
+        auto h = geometry.h;
+        auto const& screen = geometry.screen;
+        auto internal = geometry.internal;
+        auto iw = geometry.iw;
+        auto ih = geometry.ih;
+
+        auto ready = clearTarget(state, guard, geometry, backdrop, stencilRef);
+        guard.restore();
+        if (!ready) {
+            state.view = 0;
+            return visit();
+        }
+
+        visitInto(state, geometry, area.has_value(), visit);
 
         auto now = CCDirector::get()->getTotalFrames();
         auto transparent = backdrop == Backdrop::Transparent;
@@ -610,64 +427,21 @@ namespace imeslib {
         auto routed = (keep || internal) && state.output.resize(iw, ih);
         keep = keep && routed;
         if (!keep) state.view = 0;
-        auto prevOf = [&](Pass const& pass) -> Prev* {
-            auto entry = state.prevs.find({pass.index, pass.step});
-            if (entry == state.prevs.end()) return nullptr;
-            auto& targets = entry->second.targets;
-            return targets[0].texture() && targets[1].texture() ? &entry->second : nullptr;
-        };
-        auto prevOut = [&](Pass const& pass, unsigned frame) {
-            auto prev = prevOf(pass);
-            return prev ? Out{&prev->targets[frame % 2], nullptr, pass.filter} : Out{};
-        };
 
         static std::vector<size_t> lastRead;
         static std::vector<Out> outs;
         auto count = chain.size();
         lastRead.assign(count, 0);
         outs.assign(count, Out{});
-        for (size_t i = 0; i < count; i++) {
-            auto const& pass = chain[i];
-            if (i > 0) lastRead[i - 1] = i;
-            if (pass.first > 0) lastRead[pass.first - 1] = i;
-            if (!pass.live()) continue;
-            for (auto const& input : pass.slot().passes[pass.step].inputs)
-                lastRead[pass.first + input.second] = i;
-        }
+        lastReads(chain, lastRead);
         Out base{&state.target};
         auto before = [&](size_t index) -> Out const& {
             return index > 0 ? outs[index - 1] : base;
-        };
-        auto pick = [&](std::array<GLsizei, 2> size) -> Pooled* {
-            auto free = std::ranges::find_if(state.pool, [&](Pooled const& entry) {
-                return !entry.busy && entry.w == size[0] && entry.h == size[1];
-            });
-            auto entry = free == state.pool.end() ?
-                &state.pool.emplace_back(Pooled{.w = size[0], .h = size[1]}) :
-                &*free;
-            entry->frame = now;
-            if (!entry->target.resize(size[0], size[1])) return nullptr;
-            entry->busy = true;
-            return entry;
         };
 
         auto wanted = wantedOutputs(state);
         auto isKept = [&](Pass const& pass) {
             return pass.last && pass.live() && wanted.contains(pass.index);
-        };
-        auto keptDest = [&](Pass const& pass, std::array<GLsizei, 2> size) {
-            auto& target = state.kept[pass.index].target;
-            return target.resize(size[0], size[1]) ? Out{&target, nullptr, pass.filter} : Out{};
-        };
-        auto recordKept = [&](Pass const& pass, Out const& dest) {
-            auto& entry = state.kept[pass.index];
-            if (dest.target == &entry.target) entry.prevStep = std::nullopt;
-            else {
-                entry.prevStep = pass.step;
-                entry.target.release();
-            }
-            entry.gen = pass.gen;
-            entry.frame = now;
         };
 
         setDrawState();
@@ -675,10 +449,10 @@ namespace imeslib {
         for (size_t i = 0; i < tail; i++) {
             auto const& pass = chain[i];
             auto size = passSize(pass, iw, ih);
-            auto dest = prevOut(pass, now);
-            if (!dest.target && isKept(pass)) dest = keptDest(pass, size);
+            auto dest = prevOut(state, pass, now);
+            if (!dest.target && isKept(pass)) dest = keptDest(state, pass, size);
             if (!dest.target) {
-                auto pooled = pick(size);
+                auto pooled = pickPooled(state, size, now);
                 if (!pooled) {
                     tail = i;
                     break;
@@ -691,13 +465,13 @@ namespace imeslib {
                 outs,
                 before(i),
                 before(pass.first),
-                prevOut(pass, now + 1),
+                prevOut(state, pass, now + 1),
                 size[0],
                 size[1],
                 transparent,
                 screen
             );
-            if (isKept(pass) && !dest.pooled) recordKept(pass, dest);
+            if (isKept(pass) && !dest.pooled) recordKept(state, pass, dest, now);
             outs[i] = dest;
             for (size_t k = 0; k <= i; k++) {
                 if (lastRead[k] == i && outs[k].pooled) outs[k].pooled->busy = false;
@@ -710,19 +484,19 @@ namespace imeslib {
                 outs,
                 before(tail),
                 before(last.first),
-                prevOut(last, now + 1),
+                prevOut(state, last, now + 1),
                 lastW,
                 lastH,
                 transparent,
                 screen
             );
         };
-        auto dest = prevOut(last, now);
-        if (!dest.target && isKept(last) && copyReady()) dest = keptDest(last, {iw, ih});
+        auto dest = prevOut(state, last, now);
+        if (!dest.target && isKept(last) && copyReady()) dest = keptDest(state, last, {iw, ih});
         if (dest.target) {
             dest.target->bind();
             drawLast(iw, ih);
-            if (isKept(last)) recordKept(last, dest);
+            if (isKept(last)) recordKept(state, last, dest, now);
             if (copyReady()) return publish(*dest.target);
         }
         if (routed) {
@@ -778,7 +552,7 @@ namespace imeslib {
         return Rect{x0, y0, x1 - x0, y1 - y0};
     }
 
-    static void visitNode(CCNode* node, Capture& state, auto&& visit) {
+    void visitNode(CCNode* node, Capture& state, geode::FunctionRef<void()> visit) {
         auto isNode = [node](vfx::Target const& target) {
             auto entry = std::get_if<vfx::Node>(&target);
             return entry && entry->node.lock().data() == node;
@@ -916,176 +690,4 @@ namespace imeslib {
         return prev == source->state->prevs.end() ? 0 :
                                                     prev->second.targets[kept.frame % 2].texture();
     }
-
-    static void prepare(auto& self, std::string const& name, Hook*& out, int priority) {
-        auto hook = self.getHook(name);
-        if (!hook) {
-            log::error("capture hook not found: {}", hook.unwrapErr());
-            return;
-        }
-        out = hook.unwrap();
-        out->setAutoEnable(false);
-        if (auto res = self.setHookPriority(name, priority); !res)
-            log::error("capture hook priority failed: {}", res.unwrapErr());
-    }
 } // namespace imeslib
-
-// Hooks
-class $modify(CaptureNode, CCNode) {
-    static void onModify(auto& self) {
-        imeslib::prepare(self, "cocos2d::CCNode::visit", imeslib::sceneHook, Priority::VeryLatePost);
-    }
-
-    void visit() {
-        if (!isVisible()) return CCNode::visit();
-        if (auto node = imeslib::nodeCaptures.find(this); node != imeslib::nodeCaptures.end()) {
-            return imeslib::visitNode(this, node->second, [this] {
-                CCNode::visit();
-            });
-        }
-        if (static_cast<CCNode*>(this) != CCDirector::get()->getRunningScene())
-            return CCNode::visit();
-        imeslib::capture(
-            imeslib::sceneCapture,
-            imeslib::chainOf(imeslib::holds<imeslib::vfx::Scene>),
-            imeslib::Backdrop::Caller,
-            std::nullopt,
-            [this] {
-                CCNode::visit();
-            }
-        );
-    }
-};
-
-class $modify(CaptureGame, GJBaseGameLayer) {
-    static void onModify(auto& self) {
-        imeslib::prepare(self, "GJBaseGameLayer::visit", imeslib::gameHook, Priority::VeryLatePost);
-    }
-
-    void visit() {
-        if (!isVisible()) return GJBaseGameLayer::visit();
-        auto noHud = imeslib::chainOf(imeslib::isGame(false));
-        auto hudOnly = imeslib::chainOf(imeslib::holds<imeslib::vfx::Hud>);
-        auto keepWorld = imeslib::anyView(false);
-        auto keepGame = imeslib::anyView(true);
-        imeslib::capture(
-            imeslib::gameCapture,
-            imeslib::chainOf(imeslib::isGame(true)),
-            imeslib::Backdrop::Black,
-            std::nullopt,
-            [&] {
-                if (noHud.empty() && hudOnly.empty() && !keepWorld && imeslib::worldScale == 1.f)
-                    return GJBaseGameLayer::visit();
-                sortAllChildren();
-                std::vector<Ref<CCNode>> hud;
-                for (auto child : getChildrenExt()) {
-                    if (child->getZOrder() > 2 && child->isVisible()) hud.emplace_back(child);
-                }
-                for (auto& child : hud)
-                    child->setVisible(false);
-                imeslib::capture(
-                    imeslib::worldCapture,
-                    noHud,
-                    imeslib::Backdrop::Black,
-                    std::nullopt,
-                    [this] {
-                        GJBaseGameLayer::visit();
-                    },
-                    keepWorld,
-                    imeslib::worldScale
-                );
-                for (auto& child : hud)
-                    child->setVisible(true);
-                imeslib::capture(
-                    imeslib::hudCapture, hudOnly, imeslib::Backdrop::Transparent, std::nullopt, [&] {
-                        kmGLPushMatrix();
-                        transform();
-                        for (auto& child : hud)
-                            child->visit();
-                        kmGLPopMatrix();
-                    }
-                );
-            },
-            keepGame
-        );
-    }
-};
-
-class $modify(ScissorOffset, imeslib::ScissorView) {
-    static void onModify(auto& self) {
-        imeslib::prepare(self, imeslib::scissorName, imeslib::scissorHook, Priority::FirstPre);
-    }
-
-    virtual void setScissorInPoints(float x, float y, float w, float h) {
-        imeslib::ScissorView::setScissorInPoints(x, y, w, h);
-        if (!imeslib::active) return;
-        auto [ox, oy] = imeslib::active->offset;
-        auto [sx, sy] = imeslib::active->scale;
-        auto scaled = sx != 1.f || sy != 1.f;
-        if (!scaled && ox == 0 && oy == 0) return;
-        GLint framebuffer = 0;
-        glGetIntegerv(GL_FRAMEBUFFER_BINDING, &framebuffer);
-        if (static_cast<GLuint>(framebuffer) != imeslib::active->framebuffer) return;
-        std::array<GLint, 4> box = {};
-        glGetIntegerv(GL_SCISSOR_BOX, box.data());
-        if (scaled) {
-#ifdef GEODE_IS_MOBILE
-            box = {
-                imeslib::scaledBy(box[0], sx),
-                imeslib::scaledBy(box[1], sy),
-                imeslib::scaledBy(box[2], sx),
-                imeslib::scaledBy(box[3], sy)
-            };
-#else
-            auto origin = getViewPortRect().origin;
-            box[0] -= imeslib::scaledBy(origin.x, 1.f - sx);
-            box[1] -= imeslib::scaledBy(origin.y, 1.f - sy);
-#endif
-        }
-        glScissor(box[0] - ox, box[1] - oy, box[2], box[3]);
-    }
-};
-
-class $modify(ViewportRescale, imeslib::ScissorView) {
-    static void onModify(auto& self) {
-        imeslib::prepare(self, imeslib::viewportName, imeslib::viewportHook, Priority::VeryLatePost);
-    }
-
-    virtual void setViewPortInPoints(float x, float y, float w, float h) {
-        imeslib::ScissorView::setViewPortInPoints(x, y, w, h);
-        if (!imeslib::active) return;
-        GLint framebuffer = 0;
-        glGetIntegerv(GL_FRAMEBUFFER_BINDING, &framebuffer);
-        if (static_cast<GLuint>(framebuffer) != imeslib::active->framebuffer) return;
-        auto const& view = imeslib::active->viewport;
-        auto size = CCDirector::get()->getWinSize();
-        glViewport(
-            view[0] + imeslib::scaledBy(x / size.width, view[2]),
-            view[1] + imeslib::scaledBy(y / size.height, view[3]),
-            imeslib::scaledBy(w / size.width, view[2]),
-            imeslib::scaledBy(h / size.height, view[3])
-        );
-    }
-};
-
-// Startup
-$on_mod(Loaded) {
-    auto apply = [](double value) {
-        imeslib::worldScale = static_cast<float>(value);
-        imeslib::refreshCapture();
-    };
-    apply(Mod::get()->getSettingValue<double>("render-scale"));
-    listenForSettingChanges<double>("render-scale", apply);
-    auto pick = [](std::string const& value) {
-        imeslib::upscaler = value == "Nearest" ? imeslib::Upscaler::Nearest :
-            value == "FSR 1"                   ? imeslib::Upscaler::Fsr :
-                                                 imeslib::Upscaler::Bilinear;
-    };
-    pick(Mod::get()->getSettingValue<std::string>("upscaler"));
-    listenForSettingChanges<std::string>("upscaler", pick);
-    auto blend = [](double value) {
-        imeslib::fsrStrength = static_cast<float>(value);
-    };
-    blend(Mod::get()->getSettingValue<double>("fsr-strength"));
-    listenForSettingChanges<double>("fsr-strength", blend);
-}

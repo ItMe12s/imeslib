@@ -1,6 +1,6 @@
 #include "shader/Sidecar.hpp"
 
-#include "fx/Params.hpp"
+#include "shader/Uniform.hpp"
 
 #include <Geode/Geode.hpp>
 #include <Geode/utils/file.hpp>
@@ -26,6 +26,12 @@ namespace imeslib {
         return Ok();
     }
 
+    Result<matjson::Value> readJsonFile(std::string const& path) {
+        return file::readJson(path).mapErr([&](auto const& e) {
+            return fmt::format("{}: {}", path, e);
+        });
+    }
+
     template <class T, class F = std::identity>
     static Result<vfx::Value> parse(matjson::Value const& json, std::string const& invalid, F make = {}) {
         GEODE_UNWRAP_INTO(auto value, json.as<T>().mapErr([&](auto&&) {
@@ -34,7 +40,7 @@ namespace imeslib {
         return Ok(vfx::Value(make(std::move(value))));
     }
 
-    static Result<vfx::Value> parseDefault(std::string const& type, matjson::Value const& json) {
+    static Result<vfx::Value> parseDefault(std::string_view type, matjson::Value const& json) {
         auto invalid = fmt::format("default is not a valid {}", type);
         if (type == "bool") return parse<bool>(json, invalid);
         if (type == "int") {
@@ -71,22 +77,8 @@ namespace imeslib {
         return Err("unknown type {}", type);
     }
 
-    static std::string_view typeName(Uniform const& u) {
-        auto one = u.size == 1;
-        switch (u.type) {
-            case GL_BOOL: return one ? "bool" : "";
-            case GL_INT: return one ? "int" : "";
-            case GL_FLOAT: return one ? "float" : "floats";
-            case GL_FLOAT_VEC2: return one ? "vec2" : "floats";
-            case GL_FLOAT_VEC3: return one ? "vec3" : "floats";
-            case GL_FLOAT_VEC4: return one ? "vec4" : "floats";
-            case GL_SAMPLER_2D: return one ? "texture" : "";
-            default: return "";
-        }
-    }
-
     Result<vfx::Value> parseParam(Uniform const& u, matjson::Value const& json) {
-        auto type = std::string(typeName(u));
+        auto type = typeName(u);
         if (type.empty()) return Err("unsupported uniform type");
         GEODE_UNWRAP_INTO(auto value, parseDefault(type, json));
         if (!fits(u, value)) return Err("type {} does not match the uniform", type);
@@ -118,9 +110,7 @@ namespace imeslib {
     }
 
     Result<vfx::ParamInfos> readDefaults(std::string const& path, Program const& program) {
-        GEODE_UNWRAP_INTO(auto json, file::readJson(path).mapErr([&](auto const& e) {
-            return fmt::format("{}: {}", path, e);
-        }));
+        GEODE_UNWRAP_INTO(auto json, readJsonFile(path));
         if (!json.isObject()) return Err("{}: root is not an object", path);
         vfx::ParamInfos infos;
         for (auto const& item : json) {

@@ -1,5 +1,5 @@
 #include "fx/Material.hpp"
-#include "fx/Registry.hpp"
+#include "fx/Slot.hpp"
 #include "fx/Tween.hpp"
 #include "render/Capture.hpp"
 

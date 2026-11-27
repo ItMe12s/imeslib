@@ -1,6 +1,6 @@
 #include "shader/Loader.hpp"
 
-#include "fx/Registry.hpp"
+#include "shader/Registry.hpp"
 #include "shader/Sidecar.hpp"
 
 #include <Geode/Geode.hpp>
@@ -39,8 +39,7 @@ namespace imeslib {
             auto open = directive.find('"');
             auto close = open == std::string_view::npos ? open : directive.find('"', open + 1);
             if (close == std::string_view::npos) return Err("{}:{}: bad #include", path, number);
-            auto name = std::string(directive.substr(open + 1, close - open - 1));
-            if (!name.contains('/')) name = fmt::format("{}/{}", mod, name);
+            auto name = qualify(std::string(directive.substr(open + 1, close - open - 1)), mod);
             auto full = CCFileUtils::get()->fullPathForFilename(name.c_str(), true);
             if (std::ranges::contains(files, full)) {
                 out += '\n';
@@ -48,7 +47,7 @@ namespace imeslib {
             }
             auto source = file::readString(full);
             if (!source) return Err("{}:{}: include {} not found", path, number, name);
-            GEODE_UNWRAP(expand(out, files, full, source.unwrap(), name.substr(0, name.find('/'))));
+            GEODE_UNWRAP(expand(out, files, full, source.unwrap(), modOf(name)));
             out += fmt::format("#line {} {}\n", number, index);
         }
         return Ok();
@@ -97,7 +96,7 @@ namespace imeslib {
         }));
         std::string source;
         std::vector<std::string> files;
-        GEODE_UNWRAP(expand(source, files, path, text, shader.substr(0, shader.find('/'))));
+        GEODE_UNWRAP(expand(source, files, path, text, modOf(shader)));
         GEODE_UNWRAP_INTO(
             auto program,
             compileProgram(source, definesMaterial(source)).mapErr([&](std::string const& error) {

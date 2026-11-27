@@ -1,8 +1,9 @@
 #include "fx/Params.hpp"
 
-#include "fx/Registry.hpp"
+#include "fx/Slot.hpp"
 #include "render/Capture.hpp"
 #include "render/Gl.hpp"
+#include "shader/Uniform.hpp"
 
 #include <Geode/Geode.hpp>
 #include <algorithm>
@@ -20,35 +21,6 @@ using namespace geode::prelude;
 namespace imeslib {
 
     // Upload
-    static GLint laneCount(GLenum type) {
-        switch (type) {
-            case GL_FLOAT: return 1;
-            case GL_FLOAT_VEC2: return 2;
-            case GL_FLOAT_VEC3: return 3;
-            case GL_FLOAT_VEC4: return 4;
-            default: return 0;
-        }
-    }
-
-    bool fits(Uniform const& u, vfx::Value const& value) {
-        return std::visit(
-            [&](auto const& v) {
-                using T = std::decay_t<decltype(v)>;
-                if constexpr (std::is_same_v<T, std::vector<float>>) return laneCount(u.type) > 0;
-                GLenum type = GL_SAMPLER_2D;
-                if constexpr (std::is_same_v<T, bool>) type = GL_BOOL;
-                else if constexpr (std::is_same_v<T, int>) type = GL_INT;
-                else if constexpr (std::is_same_v<T, float>) type = GL_FLOAT;
-                else if constexpr (std::is_same_v<T, CCPoint>) type = GL_FLOAT_VEC2;
-                else if constexpr (std::is_same_v<T, std::array<float, 3>>) type = GL_FLOAT_VEC3;
-                else if constexpr (std::is_same_v<T, std::array<float, 4>>) type = GL_FLOAT_VEC4;
-                else if constexpr (std::is_same_v<T, ccColor4F>) type = GL_FLOAT_VEC4;
-                return u.type == type && u.size == 1;
-            },
-            value
-        );
-    }
-
     static void zero(Uniform const& u) {
         static std::vector<GLfloat> floats;
         static std::vector<GLint> ints;
@@ -107,31 +79,6 @@ namespace imeslib {
         return true;
     }
 
-    // Defaults
-    std::optional<vfx::Value> defaultValue(Uniform const& u) {
-        auto count = static_cast<size_t>(u.size);
-        switch (u.type) {
-            case GL_BOOL: return vfx::Value(false);
-            case GL_INT: return vfx::Value(0);
-            case GL_FLOAT:
-                if (count == 1) return vfx::Value(0.f);
-                return vfx::Value(std::vector<float>(count));
-            case GL_FLOAT_VEC2:
-                if (count == 1) return vfx::Value(CCPoint{});
-                return vfx::Value(std::vector<float>(count * 2));
-            case GL_FLOAT_VEC3:
-                if (count == 1) return vfx::Value(std::array<float, 3>{});
-                return vfx::Value(std::vector<float>(count * 3));
-            case GL_FLOAT_VEC4:
-                if (count == 1) return vfx::Value(std::array<float, 4>{});
-                return vfx::Value(std::vector<float>(count * 4));
-            case GL_SAMPLER_2D:
-                if (count == 1) return vfx::Value(vfx::Texture{Ref<CCTexture2D>{}});
-                return std::nullopt;
-            default: return std::nullopt;
-        }
-    }
-
     // Textures
     void resolveTextures(Slot& slot) {
         slot.textures.clear();
@@ -185,7 +132,7 @@ namespace imeslib {
     std::optional<std::pair<size_t, std::string_view>> paramTarget(
         Slot const& slot, std::string_view key
     ) {
-        if (slot.steps.size() == 1) return std::pair{size_t{0}, key};
+        if (slot.passes.size() == 1) return std::pair{size_t{0}, key};
         auto dot = key.find('.');
         if (dot == std::string_view::npos) return std::nullopt;
         auto pass = std::ranges::find(slot.passes, key.substr(0, dot), &PassInfo::name);
