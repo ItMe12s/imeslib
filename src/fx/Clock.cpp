@@ -11,11 +11,14 @@
 using namespace geode::prelude;
 
 namespace imeslib {
+
+    // State
     constexpr float maxDelta = 0.1f;
     static float gameDelta = 0.f;
     // compared only, a WeakRef would keep the layer and its get() alive into the next scene
     static GJBaseGameLayer* seenGame = nullptr;
 
+    // Targets
     static bool inGame(Slot const& slot) {
         auto game = GJBaseGameLayer::get();
         if (slot.targets.empty() || !game) return false;
@@ -27,6 +30,7 @@ namespace imeslib {
         });
     }
 
+    // Anchors
     static void updateAnchor(Slot& slot) {
         slot.anchorUv = CCPoint(0.5f, 0.5f);
         slot.zoom = 1.f;
@@ -48,6 +52,7 @@ namespace imeslib {
         }
     }
 
+    // Reaping
     static void reapTargets() {
         auto layer = GJBaseGameLayer::get();
         auto gameDied = seenGame && seenGame != layer;
@@ -72,6 +77,7 @@ namespace imeslib {
             destroyFx(fx);
     }
 
+    // Clock
     class Clock : public CCObject {
     public:
         static Clock* create() {
@@ -113,6 +119,7 @@ namespace imeslib {
     };
 } // namespace imeslib
 
+// Hooks
 class $modify(ClockGame, GJBaseGameLayer) {
     void update(float dt) {
         GJBaseGameLayer::update(dt);
@@ -122,6 +129,7 @@ class $modify(ClockGame, GJBaseGameLayer) {
     }
 };
 
+// Startup
 $on_mod(Loaded) {
     CCScheduler::get()->scheduleUpdateForTarget(imeslib::Clock::create(), 0, false);
 }

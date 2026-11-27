@@ -18,19 +18,6 @@
 
 namespace imeslib::vfx {
 
-    // Types
-    struct Frame {
-        std::string name;
-    };
-
-    struct File {
-        asp::fs::Path path;
-    };
-
-    struct GameView {
-        bool hud = false;
-    };
-
     // Targets
     struct Game {
         bool hud = false;
@@ -51,6 +38,19 @@ namespace imeslib::vfx {
 
     using Target = std::variant<Game, Scene, Node, Hud, Material>;
 
+    // Textures
+    struct Frame {
+        std::string name;
+    };
+
+    struct File {
+        asp::fs::Path path;
+    };
+
+    struct GameView {
+        bool hud = false;
+    };
+
     struct Fx;
 
     struct FxOutput {
@@ -62,6 +62,8 @@ namespace imeslib::vfx {
     };
 
     using Texture = std::variant<geode::Ref<cocos2d::CCTexture2D>, Frame, File, GameView, FxOutput>;
+
+    // Params
     using Value = std::variant<
         bool, int, float, cocos2d::CCPoint, std::array<float, 3>, std::array<float, 4>,
         cocos2d::ccColor4F, std::vector<float>, Texture>;

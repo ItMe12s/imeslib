@@ -5,6 +5,7 @@
 #include <Geode/Geode.hpp>
 #include <algorithm>
 #include <array>
+#include <utility>
 #include <vector>
 
 using namespace geode::prelude;
@@ -140,21 +141,27 @@ namespace imeslib {
         "    gl_FragColor = color;\n"
         "}\n";
 
-    constexpr std::array<std::string_view, 13> builtinUniforms = {
-        "u_scene",
-        "u_input",
-        "u_prev",
-        "u_time",
-        "u_delta",
-        "u_resolution",
-        "u_texel",
-        "u_sceneTexel",
-        "u_transparent",
-        "u_intensity",
-        "u_anchor",
-        "u_zoom",
-        "u_blend",
-    };
+    constexpr auto builtinUniforms = std::to_array<std::pair<std::string_view, GLint Builtins::*>>({
+        {"u_scene", &Builtins::scene},
+        {"u_input", &Builtins::input},
+        {"u_prev", &Builtins::prev},
+        {"u_time", &Builtins::time},
+        {"u_delta", &Builtins::delta},
+        {"u_resolution", &Builtins::resolution},
+        {"u_texel", &Builtins::texel},
+        {"u_sceneTexel", &Builtins::sceneTexel},
+        {"u_transparent", &Builtins::transparent},
+        {"u_intensity", &Builtins::intensity},
+        {"u_anchor", &Builtins::anchor},
+        {"u_zoom", &Builtins::zoom},
+        {"u_blend", &Builtins::blend},
+    });
+
+    static bool isBuiltin(std::string_view name) {
+        return std::ranges::contains(
+            builtinUniforms, name, &decltype(builtinUniforms)::value_type::first
+        );
+    }
 
     // Compile helpers
     static std::string infoLog(GLuint name, bool shader) {
@@ -329,7 +336,7 @@ namespace imeslib {
         for (auto const& [name, uniform] : uniforms) {
             if (name.starts_with("CC_")) continue;
             if (uniform.type == GL_SAMPLER_2D || uniform.type == GL_SAMPLER_CUBE) {
-                if (!std::ranges::contains(builtinUniforms, name)) samplers += uniform.size;
+                if (!isBuiltin(name)) samplers += uniform.size;
                 continue;
             }
             auto shape = shapeOf(uniform.type);
@@ -392,32 +399,17 @@ namespace imeslib {
         }
 
         auto uniforms = activeUniforms(program);
-        auto location = [&](std::string_view name) {
+        Builtins builtins;
+        for (auto const& [name, member] : builtinUniforms) {
             auto uniform = uniforms.find(name);
-            return uniform == uniforms.end() ? -1 : uniform->second.location;
-        };
-        Builtins builtins = {
-            .scene = location("u_scene"),
-            .input = location("u_input"),
-            .prev = location("u_prev"),
-            .time = location("u_time"),
-            .delta = location("u_delta"),
-            .resolution = location("u_resolution"),
-            .texel = location("u_texel"),
-            .sceneTexel = location("u_sceneTexel"),
-            .transparent = location("u_transparent"),
-            .intensity = location("u_intensity"),
-            .anchor = location("u_anchor"),
-            .zoom = location("u_zoom"),
-            .blend = location("u_blend"),
-        };
+            builtins.*member = uniform == uniforms.end() ? -1 : uniform->second.location;
+        }
         if (auto limits = checkLimits(uniforms, builtins.prev != -1, material); !limits) {
             ccGLDeleteProgram(program);
             return Err(limits.unwrapErr());
         }
         std::erase_if(uniforms, [](auto const& entry) {
-            return entry.first.starts_with("CC_") ||
-                std::ranges::contains(builtinUniforms, entry.first);
+            return entry.first.starts_with("CC_") || isBuiltin(entry.first);
         });
         for (auto& [name, uniform] : uniforms) {
             if (uniform.type != GL_SAMPLER_2D) continue;
@@ -425,6 +417,13 @@ namespace imeslib {
             if (rect != uniforms.end() && rect->second.type == GL_FLOAT_VEC4 && rect->second.size == 1)
                 uniform.rect = rect->second.location;
         }
-        return Ok(Program{program, std::move(uniforms), builtins, {}, material});
+        return Ok(
+            Program{
+                .name = program,
+                .uniforms = std::move(uniforms),
+                .builtins = builtins,
+                .material = material,
+            }
+        );
     }
 } // namespace imeslib

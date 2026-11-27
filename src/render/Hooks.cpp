@@ -29,6 +29,7 @@ namespace imeslib {
     constexpr auto viewportName = "cocos2d::CCEGLView::setViewPortInPoints";
 #endif
 
+    // Hook setup
     static void prepare(auto& self, std::string const& name, Hook*& out, int priority) {
         auto hook = self.getHook(name);
         if (!hook) {

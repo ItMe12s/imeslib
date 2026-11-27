@@ -83,6 +83,7 @@ namespace imeslib {
         return Ok();
     }
 
+    // Json
     static Result<vfx::Pass> readJsonPass(matjson::Value const& json, std::string const& mod) {
         if (!json.isObject()) return Err("not an object");
         GEODE_UNWRAP(checkFields(json, {"name", "shader", "scale", "inputs", "params", "filter"}));

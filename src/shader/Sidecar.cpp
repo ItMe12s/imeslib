@@ -18,6 +18,7 @@ using namespace geode::prelude;
 
 namespace imeslib {
 
+    // Json
     Result<> checkFields(matjson::Value const& json, std::initializer_list<std::string_view> known) {
         for (auto const& item : json) {
             auto field = item.getKey().value_or("");
@@ -32,6 +33,7 @@ namespace imeslib {
         });
     }
 
+    // Parsing
     template <class T, class F = std::identity>
     static Result<vfx::Value> parse(matjson::Value const& json, std::string const& invalid, F make = {}) {
         GEODE_UNWRAP_INTO(auto value, json.as<T>().mapErr([&](auto&&) {
@@ -85,6 +87,7 @@ namespace imeslib {
         return Ok(std::move(value));
     }
 
+    // Defaults
     static Result<vfx::ParamInfo> readEntry(
         std::string const& name, matjson::Value const& entry, Program const& program
     ) {

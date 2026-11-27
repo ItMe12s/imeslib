@@ -71,7 +71,7 @@ $on_mod(Loaded) {
     );
 }
 
-// Context hooks
+// Hooks
 class $modify(ContextManager, GameManager) {
     void reloadAllStep2() {
         if (m_switchModes) {

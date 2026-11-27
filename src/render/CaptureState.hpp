@@ -14,6 +14,7 @@
 #include <deque>
 #include <map>
 #include <optional>
+#include <ranges>
 #include <unordered_map>
 #include <utility>
 #include <variant>
@@ -118,6 +119,14 @@ namespace imeslib {
     inline Capture hudCapture;
     inline Capture gameCapture;
     inline std::unordered_map<cocos2d::CCNode*, Capture> nodeCaptures;
+
+    inline void forEachCapture(geode::FunctionRef<void(Capture&)> fn) {
+        for (auto state : {&sceneCapture, &worldCapture, &hudCapture, &gameCapture})
+            fn(*state);
+        for (auto& state : nodeCaptures | std::views::values)
+            fn(state);
+    }
+
     inline Program copyProgram;
     inline bool copyFailed = false;
     inline bool ssaaFailed = false;

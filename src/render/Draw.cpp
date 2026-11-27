@@ -40,6 +40,22 @@ namespace imeslib {
         out.target->setFilter(out.filter, unit);
     }
 
+    static void setBuiltins(
+        Builtins const& builtins, GLsizei w, GLsizei h, std::array<GLsizei, 2> source,
+        bool transparent, float intensity, int blend
+    ) {
+        glUniform2f(builtins.resolution, static_cast<float>(w), static_cast<float>(h));
+        glUniform2f(builtins.texel, 1.f / static_cast<float>(w), 1.f / static_cast<float>(h));
+        glUniform2f(
+            builtins.sceneTexel,
+            1.f / static_cast<float>(source[0]),
+            1.f / static_cast<float>(source[1])
+        );
+        glUniform1i(builtins.transparent, transparent);
+        glUniform1f(builtins.intensity, intensity);
+        glUniform1i(builtins.blend, blend);
+    }
+
     void drawPass(
         Pass const& pass, std::vector<Out> const& outs, Out const& source, Out const& input,
         Out const& prev, GLsizei w, GLsizei h, bool transparent, std::array<float, 4> const& screen
@@ -74,15 +90,11 @@ namespace imeslib {
                 glUniform1i(uniform->second.location, unit++);
             }
         }
-        auto [sw, sh] = source.target->size();
-        glUniform2f(builtins.resolution, static_cast<float>(w), static_cast<float>(h));
-        glUniform2f(builtins.texel, 1.f / static_cast<float>(w), 1.f / static_cast<float>(h));
-        glUniform2f(builtins.sceneTexel, 1.f / static_cast<float>(sw), 1.f / static_cast<float>(sh));
+        auto intensity = !live ? 0.f : pass.last ? slot.fade : 1.f;
+        auto blend = pass.last ? std::to_underlying(slot.blend) : 0;
+        setBuiltins(builtins, w, h, source.target->size(), transparent, intensity, blend);
         glUniform1f(builtins.time, slot.time);
         glUniform1f(builtins.delta, slot.delta);
-        glUniform1i(builtins.transparent, transparent);
-        glUniform1f(builtins.intensity, !live ? 0.f : pass.last ? slot.fade : 1.f);
-        glUniform1i(builtins.blend, pass.last ? static_cast<int>(slot.blend) : 0);
         glUniform2f(
             builtins.anchor,
             slot.anchorUv.x * screen[2] + screen[0],
@@ -117,16 +129,10 @@ namespace imeslib {
         Program const& program, RenderTarget const& source, GLsizei w, GLsizei h, bool transparent
     ) {
         auto const& builtins = program.builtins;
-        auto [sw, sh] = source.size();
         ccGLUseProgram(program.name);
         glUniform1i(builtins.scene, 0);
         glUniform1i(builtins.input, 0);
-        glUniform2f(builtins.resolution, static_cast<float>(w), static_cast<float>(h));
-        glUniform2f(builtins.texel, 1.f / static_cast<float>(w), 1.f / static_cast<float>(h));
-        glUniform2f(builtins.sceneTexel, 1.f / static_cast<float>(sw), 1.f / static_cast<float>(sh));
-        glUniform1i(builtins.transparent, transparent);
-        glUniform1f(builtins.intensity, 1.f);
-        glUniform1i(builtins.blend, 0);
+        setBuiltins(builtins, w, h, source.size(), transparent, 1.f, 0);
         ccGLBindTexture2DN(0, source.texture());
         drawQuad();
     }

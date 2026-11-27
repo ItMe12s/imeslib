@@ -13,12 +13,11 @@ namespace imeslib {
     constexpr std::array<GLenum, 5> enableCaps =
         {GL_BLEND, GL_DEPTH_TEST, GL_STENCIL_TEST, GL_SCISSOR_TEST, GL_CULL_FACE};
 
-    // Helpers
+    // State guard
     static void setEnabled(GLenum cap, bool on) {
         on ? glEnable(cap) : glDisable(cap);
     }
 
-    // State guard
     GlGuard::GlGuard() {
         glGetIntegerv(GL_CURRENT_PROGRAM, &m_program);
         glGetIntegerv(GL_ACTIVE_TEXTURE, &m_activeTexture);

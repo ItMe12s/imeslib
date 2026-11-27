@@ -25,7 +25,7 @@ out/
 CMakeUserPresets.json
 
 # MacOS
-.DS_Store/
+.DS_Store
 
 # Other
 .cache/
@@ -33,3 +33,6 @@ __pycache__/
 
 # graphify
 /graphify-out/
+
+# Tester mod repo
+/imeslibtester/

@@ -129,6 +129,7 @@ namespace imeslib {
         refreshCapture();
     }
 
+    // Targets
     std::optional<std::pair<size_t, std::string_view>> paramTarget(
         Slot const& slot, std::string_view key
     ) {
@@ -140,6 +141,7 @@ namespace imeslib {
         return std::pair{static_cast<size_t>(pass - slot.passes.begin()), key.substr(dot + 1)};
     }
 
+    // Bind
     static void bindTexture(Slot const& slot, std::string const& key, Uniform const& u, GLint& unit) {
         auto sampler = slot.textures.find(key);
         GLuint texture = 0;
@@ -168,7 +170,6 @@ namespace imeslib {
         if (u.rect != -1) glUniform4fv(u.rect, 1, sampler->second.rect.data());
     }
 
-    // Bind
     GLint uploadParams(Slot const& slot, Program const& program, size_t step) {
         GLint unit = program.builtins.prev == -1 ? prevUnit : prevUnit + 1;
         if (!program.material) bindClearTexture();
@@ -206,7 +207,7 @@ namespace imeslib {
     }
 } // namespace imeslib
 
-// Texture reload
+// Hooks
 $on_game(TexturesUnloaded) {
     for (auto& slot : imeslib::slots) {
         slot.textures.clear();

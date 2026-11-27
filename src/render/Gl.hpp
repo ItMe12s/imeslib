@@ -76,6 +76,11 @@ namespace imeslib {
     // Render target
     class RenderTarget {
     public:
+        RenderTarget() = default;
+        RenderTarget(RenderTarget const&) = delete;
+        RenderTarget& operator=(RenderTarget const&) = delete;
+        RenderTarget(RenderTarget&&) noexcept = default;
+        RenderTarget& operator=(RenderTarget&&) noexcept = default;
         bool resize(GLsizei width, GLsizei height, bool stencil = false);
         void bind();
         void clear(cocos2d::ccColor4F color, GLint stencil = 0);

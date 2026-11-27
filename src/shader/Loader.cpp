@@ -18,7 +18,7 @@ using namespace geode::prelude;
 
 namespace imeslib {
 
-    // Loading
+    // Includes
     static Result<> expand(
         std::string& out, std::vector<std::string>& files, std::string const& path,
         std::string_view text, std::string_view mod
@@ -53,6 +53,7 @@ namespace imeslib {
         return Ok();
     }
 
+    // Compile
     static std::string withoutComments(std::string_view source) {
         std::string out;
         for (size_t i = 0; i < source.size();) {
@@ -117,6 +118,7 @@ namespace imeslib {
         return Ok(std::move(program));
     }
 
+    // Registry
     Result<Program const*> compiled(std::string const& name) {
         auto entry = registry.find(name);
         if (entry == registry.end()) return Err("unknown shader {}", name);

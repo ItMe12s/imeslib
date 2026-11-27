@@ -67,14 +67,14 @@ namespace imeslib {
                     break;
                 }
                 passes.push_back({
-                    &program,
-                    static_cast<size_t>(slot - slots.data()),
-                    slot->gen,
-                    step,
-                    step + 1 == slot->passes.size(),
-                    start,
-                    slot->passes[step].scale,
-                    slot->passes[step].filter,
+                    .program = &program,
+                    .index = static_cast<size_t>(slot - slots.data()),
+                    .gen = slot->gen,
+                    .step = step,
+                    .last = step + 1 == slot->passes.size(),
+                    .first = start,
+                    .scale = slot->passes[step].scale,
+                    .filter = slot->passes[step].filter,
                 });
             }
         }
@@ -97,6 +97,7 @@ namespace imeslib {
         });
     }
 
+    // Sources
     static Capture* captureOf(vfx::Target const& target) {
         if (auto game = std::get_if<vfx::Game>(&target))
             return game->hud ? &gameCapture : &worldCapture;
@@ -637,14 +638,10 @@ namespace imeslib {
                     return stale;
                 });
             };
-            for (auto state : {&sceneCapture, &worldCapture, &hudCapture, &gameCapture}) {
-                dropPrevs(*state, hidden);
-                dropKept(*state);
-            }
-            for (auto& state : nodeCaptures | std::views::values) {
+            forEachCapture([&](Capture& state) {
                 dropPrevs(state, hidden);
                 dropKept(state);
-            }
+            });
             auto sceneOn = anyShown(holds<vfx::Scene>) || !nodeCaptures.empty();
             auto gameOn = anyShown(holds<vfx::Game>) || anyShown(holds<vfx::Hud>) || anyView() ||
                 worldScale != 1.f;
@@ -661,10 +658,9 @@ namespace imeslib {
     }
 
     void releaseCapture(bool deleteNames) {
-        for (auto state : {&sceneCapture, &worldCapture, &hudCapture, &gameCapture})
-            releaseState(*state, deleteNames);
-        for (auto& state : nodeCaptures | std::views::values)
+        forEachCapture([&](Capture& state) {
             releaseState(state, deleteNames);
+        });
         if (deleteNames && copyProgram.name) ccGLDeleteProgram(copyProgram.name);
         copyProgram = {};
         copyFailed = ssaaFailed = fsrFailed = false;
@@ -672,6 +668,7 @@ namespace imeslib {
         maxViewport = {};
     }
 
+    // Queries
     GLuint gameViewTexture(bool hud) {
         auto const& state = hud ? gameCapture : worldCapture;
         auto now = CCDirector::get()->getTotalFrames();

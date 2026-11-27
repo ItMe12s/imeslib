@@ -13,6 +13,7 @@ using namespace geode::prelude;
 
 namespace imeslib {
 
+    // Types
     struct UniformType {
         GLenum type;
         std::string_view one;
@@ -41,6 +42,7 @@ namespace imeslib {
         return u.size == 1 ? found->one : found->many;
     }
 
+    // Values
     bool fits(Uniform const& u, vfx::Value const& value) {
         return std::visit(
             [&](auto const& v) {
