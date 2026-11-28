@@ -32,13 +32,14 @@ vec3 palette(float t, vec3 a, vec3 b, vec3 c, vec3 d) {
     return a + b * cos(6.28318530718 * (c * t + d));
 }
 
-vec3 lut3d(sampler2D lut, vec3 c, float size) {
+vec3 lut3dRect(sampler2D lut, vec4 rect, vec3 c, float size) {
     c = clamp(c, 0.0, 1.0) * (size - 1.0);
     float slice = floor(c.b);
     float next = min(slice + 1.0, size - 1.0);
     vec2 inv = vec2(1.0 / (size * size), 1.0 / size);
-    vec3 a = texture2D(lut, vec2(slice * size + c.r + 0.5, c.g + 0.5) * inv).rgb;
-    vec3 b = texture2D(lut, vec2(next * size + c.r + 0.5, c.g + 0.5) * inv).rgb;
+    float v = 1.0 - (c.g + 0.5) * inv.y;
+    vec3 a = texture2D(lut, rect.xy + vec2((slice * size + c.r + 0.5) * inv.x, v) * rect.zw).rgb;
+    vec3 b = texture2D(lut, rect.xy + vec2((next * size + c.r + 0.5) * inv.x, v) * rect.zw).rgb;
     return mix(a, b, c.b - slice);
 }
 

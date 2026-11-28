@@ -1,0 +1,41 @@
+{
+    "shadow": {
+        "type": "color",
+        "default": [
+            0.05,
+            0.02,
+            0.2,
+            1
+        ]
+    },
+    "midtone": {
+        "type": "color",
+        "default": [
+            0.8,
+            0.2,
+            0.4,
+            1
+        ]
+    },
+    "highlight": {
+        "type": "color",
+        "default": [
+            1,
+            0.9,
+            0.5,
+            1
+        ]
+    },
+    "midpoint": {
+        "type": "float",
+        "default": 0.5,
+        "min": 0.05,
+        "max": 0.95
+    },
+    "amount": {
+        "type": "float",
+        "default": 1,
+        "min": 0,
+        "max": 1
+    }
+}

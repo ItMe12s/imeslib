@@ -322,6 +322,11 @@ namespace imeslib::vfx {
 - [x] Built-in `resources/bloom/`: bloom tiers, lensflare, starglow tiers (4, 6 and 8 points)
 - [ ] Tester "Built-ins" page cycles every `imes.imeslib/` shader on Scene, Game and Hud in game
 - [ ] Check dropshadow `offset` sign and glow on Node and Hud in game
+- [x] Built-in `resources/color/`: grade, levels, curves, channelmix, smh, lut, tonemap, grayscale, sepia, invert, duotone, posterize, threshold
+- [x] Identity `curves_identity.png` and `lut_identity.png` are the defaults, stdlib `lut3dRect` samples through the texture rect
+- [x] Built-in `resources/lens/`: vignette, chromatic, chromatic_spectral, lensdistort, grain, lightleak, retrofilm
+- [x] User-facing angles are degrees in every built-in
+- [ ] Check the LUT PNGs load as full RGBA8 at every texture quality in game
 
 ## Render scale
 

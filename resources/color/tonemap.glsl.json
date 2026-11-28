@@ -1,0 +1,26 @@
+{
+    "mode": {
+        "type": "int",
+        "default": 0,
+        "min": 0,
+        "max": 3
+    },
+    "exposure": {
+        "type": "float",
+        "default": 0,
+        "min": -4,
+        "max": 4
+    },
+    "white": {
+        "type": "float",
+        "default": 4,
+        "min": 1,
+        "max": 16
+    },
+    "amount": {
+        "type": "float",
+        "default": 1,
+        "min": 0,
+        "max": 1
+    }
+}

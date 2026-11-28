@@ -1,0 +1,21 @@
+{
+    "lut": {
+        "type": "texture",
+        "default": {
+            "file": "imes.imeslib/lut_identity.png"
+        },
+        "filter": "linear"
+    },
+    "size": {
+        "type": "float",
+        "default": 16,
+        "min": 2,
+        "max": 64
+    },
+    "amount": {
+        "type": "float",
+        "default": 1,
+        "min": 0,
+        "max": 1
+    }
+}

@@ -8,7 +8,7 @@ uniform float saturation;
 vec4 effect(vec4 scene, vec2 uv) {
     vec4 base = straightAlpha(texture2D(u_input, uv));
     vec4 blur = straightAlpha(texture2D(u_blur, uv));
-    vec2 axis = vec2(-sin(angle), cos(angle));
+    vec2 axis = vec2(-sin(radians(angle)), cos(radians(angle)));
     vec2 p = (uv - 0.5) * vec2(u_resolution.x / u_resolution.y, 1.0);
     float d = abs(dot(p, axis) + 0.5 - center);
     float mask = smoothstep(width * 0.5, width * 0.5 + max(falloff, 0.0001), d);

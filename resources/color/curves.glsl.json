@@ -1,0 +1,9 @@
+{
+    "lut": {
+        "type": "texture",
+        "default": {
+            "file": "imes.imeslib/curves_identity.png"
+        },
+        "filter": "linear"
+    }
+}

@@ -9,7 +9,7 @@ const int TAPS = 16;
 vec4 effect(vec4 scene, vec2 uv) {
     vec2 aspect = vec2(u_resolution.x / u_resolution.y, 1.0);
     vec2 offset = (uv - u_anchor) * aspect;
-    float amount = angle * smoothstep(focus, focus + max(falloff, 0.0001), length(offset));
+    float amount = radians(angle) * smoothstep(focus, focus + max(falloff, 0.0001), length(offset));
     float jitter = ign(uv * u_resolution);
     vec4 sum = vec4(0.0);
     for (int i = 0; i < TAPS; i++) {

@@ -1,9 +1,9 @@
 {
     "angle": {
         "type": "float",
-        "default": 0.2,
+        "default": 11.5,
         "min": 0,
-        "max": 3.14159
+        "max": 180
     },
     "focus": {
         "type": "float",
