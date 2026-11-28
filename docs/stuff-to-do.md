@@ -120,6 +120,7 @@ Public types live in `include/vfx.hpp`.
 - [x] `fx.setPersist(true)` survives target death, keeps `Game` and `Hud` on level exit
 - [x] `fx.destroy()`
 - [x] `fx.isValid()` / `fx.isShown()` / `fx.isPaused()`
+- [x] `fx == other` compares handles
 - [x] `vfx::StateEvent` is `Event<StateEvent, bool(State), void(uint64_t fx)>`, main thread only
 - [x] `fx.onState(fn) -> ListenerHandle` wraps it
 - [x] `vfx::play(shader or graph, target, params, duration) -> Result<Fx>` destroys on the fx clock

@@ -187,6 +187,8 @@ namespace imeslib::vfx {
         geode::ListenerHandle onState(geode::CopyableFunction<void(State)> callback) const;
         Param param(std::string key) const;
         void set(Params params) const;
+
+        bool operator==(Fx const&) const = default;
     };
 
     struct Param {

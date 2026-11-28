@@ -97,8 +97,7 @@ namespace imeslib {
 
     void restoreMaterial(vfx::Fx fx, Slot const& slot, CCNode* node) {
         auto bound = std::ranges::find_if(bindings, [&](Binding const& binding) {
-            return binding.fx.id == fx.id && binding.fx.gen == fx.gen &&
-                binding.node.lock().data() == node;
+            return binding.fx == fx && binding.node.lock().data() == node;
         });
         if (bound == bindings.end()) return;
         if (node && node->getShaderProgram() == slot.material->cc.data())
