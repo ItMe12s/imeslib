@@ -89,12 +89,13 @@ namespace imeslib {
     }
 
     bool anyView(std::optional<bool> hud) {
+        auto isView = [&](auto const& param) {
+            auto texture = std::get_if<vfx::Texture>(&param.second);
+            auto view = texture ? std::get_if<vfx::GameView>(texture) : nullptr;
+            return view && (!hud || view->hud == *hud);
+        };
         return std::ranges::any_of(slots, [&](Slot const& slot) {
-            return isActive(slot) && std::ranges::any_of(slot.params, [&](auto const& param) {
-                       auto texture = std::get_if<vfx::Texture>(&param.second);
-                       auto view = texture ? std::get_if<vfx::GameView>(texture) : nullptr;
-                       return view && (!hud || view->hud == *hud);
-                   });
+            return isActive(slot) && std::ranges::any_of(slot.params, isView);
         });
     }
 
@@ -434,8 +435,8 @@ namespace imeslib {
         };
 
         auto readPrev = [&](Pass const& pass) {
-            return pass.program->builtins.prev == -1 ? Out{} :
-                                                       prevOut(state, pass, pass.prev, now + 1);
+            if (pass.program->builtins.prev == -1) return Out{};
+            return prevOut(state, pass, pass.prev, now + 1);
         };
         auto wanted = wantedOutputs(state);
         auto isKept = [&](Pass const& pass) {

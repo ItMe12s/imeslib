@@ -191,10 +191,10 @@ namespace imeslib {
             auto const& output = sampler->second.output;
             auto self = output && output->id == handleOf(slot).id && output->gen == slot.gen;
             if (self) warnOnce(slot, "reads its own output, use u_prev for", key);
-            texture = view ? gameViewTexture(view->hud) :
-                self       ? 0 :
-                output     ? fxOutputTexture(*output) :
-                             sampler->second.texture->getName();
+            if (view) texture = gameViewTexture(view->hud);
+            else if (self) texture = 0;
+            else if (output) texture = fxOutputTexture(*output);
+            else texture = sampler->second.texture->getName();
         }
         if (!texture) {
             glUniform1i(u.location, clearUnit);

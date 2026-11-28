@@ -99,12 +99,13 @@ namespace imeslib {
     static uint64_t suppressionCounter = 0;
 
     static bool matches(Slot const& slot, Mod* caller, vfx::Filter const& filter) {
+        auto passMatches = [&](PassInfo const& pass) {
+            return std::ranges::contains(filter.shaders, pass.shader);
+        };
         return (filter.self && slot.owner == caller) || (filter.others && slot.owner != caller) ||
             std::ranges::contains(filter.mods, slot.owner->getID().view()) ||
             (!slot.graph.empty() && std::ranges::contains(filter.shaders, slot.graph)) ||
-            std::ranges::any_of(slot.passes, [&](PassInfo const& pass) {
-                   return std::ranges::contains(filter.shaders, pass.shader);
-               });
+            std::ranges::any_of(slot.passes, passMatches);
     }
 
     static void refreshSuppression() {

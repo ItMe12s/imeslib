@@ -179,12 +179,12 @@ namespace imeslib {
     // Compile helpers
     static std::string infoLog(GLuint name, bool shader) {
         GLint length = 0;
-        shader ? glGetShaderiv(name, GL_INFO_LOG_LENGTH, &length) :
-                 glGetProgramiv(name, GL_INFO_LOG_LENGTH, &length);
+        if (shader) glGetShaderiv(name, GL_INFO_LOG_LENGTH, &length);
+        else glGetProgramiv(name, GL_INFO_LOG_LENGTH, &length);
         std::string log(length, '\0');
         GLsizei written = 0;
-        shader ? glGetShaderInfoLog(name, length, &written, log.data()) :
-                 glGetProgramInfoLog(name, length, &written, log.data());
+        if (shader) glGetShaderInfoLog(name, length, &written, log.data());
+        else glGetProgramInfoLog(name, length, &written, log.data());
         log.resize(written);
         return log;
     }

@@ -79,8 +79,7 @@ namespace imeslib {
         auto skipSpace = [&](size_t pos) {
             return std::min(view.find_first_not_of(" \t\r\n\f\v", pos), view.size());
         };
-        for (auto at = view.find("vec4"); at != std::string_view::npos;
-             at = view.find("vec4", at + 1)) {
+        for (auto at = view.find("vec4"); at != view.npos; at = view.find("vec4", at + 1)) {
             if (at > 0 && isWord(view[at - 1])) continue;
             auto pos = skipSpace(at + 4);
             if (pos == at + 4 || !view.substr(pos).starts_with("material")) continue;

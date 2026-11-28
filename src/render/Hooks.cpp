@@ -192,9 +192,9 @@ $on_mod(Loaded) {
     apply(Mod::get()->getSettingValue<double>("render-scale"));
     listenForSettingChanges<double>("render-scale", apply);
     auto pick = [](std::string const& value) {
-        imeslib::upscaler = value == "Nearest" ? imeslib::Upscaler::Nearest :
-            value == "FSR 1"                   ? imeslib::Upscaler::Fsr :
-                                                 imeslib::Upscaler::Bilinear;
+        if (value == "Nearest") imeslib::upscaler = imeslib::Upscaler::Nearest;
+        else if (value == "FSR 1") imeslib::upscaler = imeslib::Upscaler::Fsr;
+        else imeslib::upscaler = imeslib::Upscaler::Bilinear;
     };
     pick(Mod::get()->getSettingValue<std::string>("upscaler"));
     listenForSettingChanges<std::string>("upscaler", pick);
