@@ -11,6 +11,11 @@ uniform float glow;
 uniform float width;
 uniform float amount;
 
+const float TICK_COUNT = 72.0;
+const float TICK_DUTY = 0.2;
+const float CELL_GRID = 3.0;
+const float CELL_MARGIN = 0.22;
+
 vec4 effect(vec4 scene, vec2 uv) {
     vec2 p = (uv - u_anchor) * u_resolution;
     float r = length(p);
@@ -29,11 +34,11 @@ vec4 effect(vec4 scene, vec2 uv) {
 
     vec2 po = rot2(sp) * p;
     float tickR = r0 + 0.3 * rg;
-    float ticks = dashRing(po, tickR, 0.4 * rg, 72.0, 0.2, aa);
+    float ticks = dashRing(po, tickR, 0.4 * rg, TICK_COUNT, TICK_DUTY, aa);
     dmin = min(dmin, abs(r - tickR) - 0.2 * rg + 6.0 * (1.0 - ticks));
 
     float n = max(floor(points), 3.0);
-    float ratio = max(cos(6.28318530718 / n) / cos(3.14159265359 / n), 0.25);
+    float ratio = max(cos(TAU / n) / cos(PI / n), 0.25);
     vec2 ps = rot2(-sp * 0.5) * p;
     float ds = abs(sdStar(ps, r2, n, ratio)) - 0.5 * w;
     dmin = min(dmin, ds);
@@ -41,15 +46,16 @@ vec4 effect(vec4 scene, vec2 uv) {
     vec2 pr = rot2(-sp) * p;
     float bandH = r0 - r1;
     float rb = 0.5 * (r0 + r1);
-    float nc = max(floor(6.28318530718 * rb / max(0.8 * bandH, 1.0)), 6.0);
-    float t = angleOf(pr) / 6.28318530718 + 0.5;
+    float nc = max(floor(TAU * rb / max(0.8 * bandH, 1.0)), 6.0);
+    float t = angleOf(pr) / TAU + 0.5;
     float cx = mod(floor(t * nc), nc);
     vec2 lc = vec2(fract(t * nc), clamp((r - r1) / max(bandH, 1.0), 0.0, 1.0));
-    vec2 sub = floor(lc * 3.0);
-    vec2 sf = fract(lc * 3.0);
-    float on = step(0.5, hash12(vec2(cx, sub.x + 3.0 * sub.y + 7.0)));
+    vec2 sub = floor(lc * CELL_GRID);
+    vec2 sf = fract(lc * CELL_GRID);
+    float on = step(0.5, hash12(vec2(cx, sub.x + CELL_GRID * sub.y + 7.0)));
     float cell = step(0.2, hash12(vec2(cx, 31.0)));
-    float box = step(0.22, sf.x) * step(sf.x, 0.78) * step(0.22, sf.y) * step(sf.y, 0.78);
+    float box = step(CELL_MARGIN, sf.x) * step(sf.x, 1.0 - CELL_MARGIN) * step(CELL_MARGIN, sf.y) *
+        step(sf.y, 1.0 - CELL_MARGIN);
     float inBand = step(r1 + w, r) * step(r, r0 - w);
     float band = on * cell * box * inBand;
 

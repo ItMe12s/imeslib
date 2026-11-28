@@ -1,11 +1,9 @@
+#include "imes.imeslib/stylize_common.glsl"
+
 uniform float angle;
 uniform float strength;
 uniform float depth;
 uniform float amount;
-
-float lumaAt(vec2 p) {
-    return dot(texture2D(u_scene, p).rgb, vec3(0.2126, 0.7152, 0.0722));
-}
 
 vec4 effect(vec4 scene, vec2 uv) {
     float a = radians(angle);

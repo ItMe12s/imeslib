@@ -9,6 +9,11 @@ uniform vec4 color;
 uniform vec4 backgroundcolor;
 uniform float amount;
 
+const float SPIRAL_TURNS = 3.0;
+const float MIN_RING_RADIUS = 0.02;
+const float FADE_NEAR = 1.0;
+const float FADE_FAR = 3.0;
+
 float tri(float x) {
     return abs(mod(x, 2.0) - 1.0) * 2.0 - 1.0;
 }
@@ -26,10 +31,10 @@ float patternMask(vec2 p, vec2 raw, float aa) {
     float r = length(raw);
     float phase = speed.x * u_time;
     if (pattern == 5) return stripes(r - phase, width, aa);
-    if (pattern == 6) return stripes(r - 3.0 * (angleOf(raw) / 6.28318530718 + phase), width, aa);
+    if (pattern == 6) return stripes(r - SPIRAL_TURNS * (angleOf(raw) / TAU + phase), width, aa);
     if (pattern == 7) {
         float rays = max(floor(scale * 2.0), 2.0);
-        float aaA = aa * rays / (6.28318530718 * max(r, 0.02));
+        float aaA = aa * rays / (TAU * max(r, MIN_RING_RADIUS));
         return sunburst(rot2(-phase) * raw, rays, width, aaA);
     }
     if (pattern == 8) return fill(hexCell(p).z - width * 0.25, aa);
@@ -43,7 +48,7 @@ vec4 effect(vec4 scene, vec2 uv) {
     vec2 rr = rot2(radians(angle)) * raw;
     vec2 p = rr - speed * u_time;
     float aa = scale / u_resolution.y;
-    float fade = smoothstep(1.0, 3.0, u_resolution.y / scale);
+    float fade = smoothstep(FADE_NEAR, FADE_FAR, u_resolution.y / scale);
     float m = mix(width * 0.5, patternMask(p, rr, aa), fade);
     vec4 g = vec4(color.rgb, 1.0) * color.a * m;
     g = g + vec4(backgroundcolor.rgb, 1.0) * backgroundcolor.a * (1.0 - g.a);

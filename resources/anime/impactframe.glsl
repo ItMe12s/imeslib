@@ -1,3 +1,5 @@
+#include "imes.imeslib/math.glsl"
+
 uniform float threshold;
 uniform float fps;
 uniform float hold;
@@ -8,11 +10,11 @@ uniform float ink;
 uniform bool flip;
 
 float lumaAt(vec2 uv) {
-    return dot(sceneAt(uv).rgb, vec3(0.299, 0.587, 0.114));
+    return dot(sceneAt(uv).rgb, LUMA);
 }
 
 vec4 effect(vec4 scene, vec2 uv) {
-    float l = dot(scene.rgb, vec3(0.299, 0.587, 0.114));
+    float l = dot(scene.rgb, LUMA);
     float f = floor(u_time * max(fps, 0.0001));
     float inv = flip ? mod(f, 2.0) : 0.0;
     float tone = abs(step(threshold, l) - inv);

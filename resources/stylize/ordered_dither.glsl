@@ -1,3 +1,5 @@
+#include "imes.imeslib/dither.glsl"
+
 uniform sampler2D noise;
 uniform vec4 noise_rect;
 uniform int mode;
@@ -8,22 +10,15 @@ uniform float spread;
 uniform vec4 palette[8];
 uniform float amount;
 
-float bayerLevel(vec2 p) {
-    vec2 q = mod(floor(p), 2.0);
-    return 2.0 * q.x + 3.0 * q.y - 4.0 * q.x * q.y;
-}
-
 float threshold(vec2 p) {
-    if (mode == 0) return (bayerLevel(p) + 0.5) / 4.0;
-    if (mode == 1) return (4.0 * bayerLevel(p) + bayerLevel(p / 2.0) + 0.5) / 16.0;
-    if (mode == 2) {
-        return (16.0 * bayerLevel(p) + 4.0 * bayerLevel(p / 2.0) + bayerLevel(p / 4.0) + 0.5) / 64.0;
-    }
+    if (mode == 0) return bayer2(p);
+    if (mode == 1) return bayer4(p);
+    if (mode == 2) return bayer8(p);
     if (mode == 3) {
         vec2 t = (mod(floor(p), 64.0) + 0.5) / 64.0;
         return texture2D(noise, noise_rect.xy + t * noise_rect.zw).r;
     }
-    return fract(52.9829189 * fract(dot(floor(p), vec2(0.06711056, 0.00583715))));
+    return ign(floor(p));
 }
 
 vec3 nearest(vec3 c) {

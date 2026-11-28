@@ -1,6 +1,5 @@
-#include "imes.imeslib/ui_common.glsl"
-#include "imes.imeslib/color.glsl"
 #include "imes.imeslib/dither.glsl"
+#include "imes.imeslib/ui_common.glsl"
 
 uniform sampler2D u_blur;
 uniform float radius;

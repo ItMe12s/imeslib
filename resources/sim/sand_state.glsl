@@ -1,5 +1,5 @@
-#include "imes.imeslib/color.glsl"
 #include "imes.imeslib/hash.glsl"
+#include "imes.imeslib/sim_common.glsl"
 
 uniform float rate;
 uniform float brush;
@@ -14,11 +14,11 @@ vec4 cellAt(vec2 c) {
 }
 
 bool isEmpty(vec4 v) {
-    return v.r < 0.25;
+    return v.r < SAND_MIN;
 }
 
 bool isSand(vec4 v) {
-    return v.r > 0.25 && v.r < 0.75;
+    return v.r > SAND_MIN && v.r < WALL_MIN;
 }
 
 void swap2(inout vec4 a, inout vec4 b) {
@@ -52,9 +52,9 @@ vec4 effect(vec4 scene, vec2 uv) {
     vec2 l = c - o;
     vec4 outc = l.y < 0.5 ? (l.x < 0.5 ? bl : br) : (l.x < 0.5 ? tl : tr);
     if (brush > 0.0 && isEmpty(outc)) {
-        float d = length((uv - u_anchor) * u_resolution) / u_px;
+        float d = simAnchorDist(uv);
         if (d < radius && hash12(c + vec2(t * 7.7, t * 3.3)) < brush * 0.35)
-            outc = vec4(0.5, hash12(c * 1.7 + vec2(5.3, t)), 0.0, 1.0);
+            outc = vec4(SAND_CELL, hash12(c * 1.7 + vec2(5.3, t)), 0.0, 1.0);
     }
     return vec4(outc.r, outc.g, 1.0 - p, 1.0);
 }

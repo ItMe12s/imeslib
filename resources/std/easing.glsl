@@ -1,3 +1,5 @@
+#include "imes.imeslib/math.glsl"
+
 // Styles
 const int EASE_LINEAR = 0;
 const int EASE_SINE = 1;
@@ -32,7 +34,7 @@ float easeBounceOut(float t) {
 }
 
 float easeInCurve(int style, float t) {
-    if (style == EASE_SINE) return 1.0 - cos(t * 3.14159265359 / 2.0);
+    if (style == EASE_SINE) return 1.0 - cos(t * PI / 2.0);
     if (style == EASE_QUAD) return t * t;
     if (style == EASE_CUBIC) return t * t * t;
     if (style == EASE_QUART) return pow(t, 4.0);
@@ -42,7 +44,7 @@ float easeInCurve(int style, float t) {
     if (style == EASE_BACK) return t * t * ((1.70158 + 1.0) * t - 1.70158);
     if (style == EASE_ELASTIC) {
         if (t == 0.0 || t == 1.0) return t;
-        return exp2(10.0 * (t - 1.0)) * cos(6.5 * 3.14159265359 * (1.0 - t));
+        return exp2(10.0 * (t - 1.0)) * cos(6.5 * PI * (1.0 - t));
     }
     if (style == EASE_BOUNCE) return 1.0 - easeBounceOut(1.0 - t);
     return t;

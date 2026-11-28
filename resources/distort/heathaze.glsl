@@ -6,8 +6,11 @@ uniform float speed;
 uniform int mask;
 uniform float radius;
 
+const float DETAIL_SCALE = 2.03;
+const float DETAIL_MIX = 1.0 / 3.0;
+
 float haze(vec2 q) {
-    return (valueNoise(q) + 0.5 * valueNoise(q * 2.03 + vec2(17.1, 31.7))) / 1.5;
+    return mix(valueNoise(q), valueNoise(q * DETAIL_SCALE + vec2(17.1, 31.7)), DETAIL_MIX);
 }
 
 vec4 effect(vec4 scene, vec2 uv) {

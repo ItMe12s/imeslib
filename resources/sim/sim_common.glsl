@@ -1,10 +1,17 @@
 #include "imes.imeslib/bits.glsl"
+#include "imes.imeslib/color.glsl"
 
-vec4 simOver(vec4 base, vec3 rgb, float a) {
-    a = clamp(a, 0.0, 1.0);
-    float oa = a + base.a * (1.0 - a);
-    vec3 o = (base.rgb * base.a * (1.0 - a) + rgb * a) / max(oa, 0.0001);
-    return vec4(o, oa);
+const float DOOMFIRE_HEAT_MAX = 36.0;
+const float WALL_MIN = 0.75;
+const float SAND_CELL = 0.5;
+const float SAND_MIN = 0.25;
+
+vec2 simCenter(vec2 uv) {
+    return (floor(uv / u_sceneTexel) + 0.5) * u_sceneTexel;
+}
+
+float simAnchorDist(vec2 uv) {
+    return length((uv - u_anchor) * u_resolution) / u_px;
 }
 
 float simField(sampler2D s, vec2 uv, vec2 texel, bool second) {

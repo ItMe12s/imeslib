@@ -2,7 +2,7 @@
     "passes": [
         {
             "name": "bright",
-            "shader": "bloom_prefilter",
+            "shader": "bloom_prefilter_pass",
             "scale": 0.5,
             "params": {
                 "threshold": 0.8,
@@ -11,7 +11,7 @@
         },
         {
             "name": "a0_i0",
-            "shader": "star_streak",
+            "shader": "starglow_streak_pass",
             "scale": 0.25,
             "params": {
                 "iteration": 0,
@@ -23,7 +23,7 @@
         },
         {
             "name": "a0_i1",
-            "shader": "star_streak",
+            "shader": "starglow_streak_pass",
             "scale": 0.25,
             "params": {
                 "iteration": 1,
@@ -32,7 +32,7 @@
         },
         {
             "name": "a0_i2",
-            "shader": "star_streak",
+            "shader": "starglow_streak_pass",
             "scale": 0.25,
             "params": {
                 "iteration": 2,
@@ -41,7 +41,7 @@
         },
         {
             "name": "a1_i0",
-            "shader": "star_streak",
+            "shader": "starglow_streak_pass",
             "scale": 0.25,
             "params": {
                 "iteration": 0,
@@ -53,7 +53,7 @@
         },
         {
             "name": "a1_i1",
-            "shader": "star_streak",
+            "shader": "starglow_streak_pass",
             "scale": 0.25,
             "params": {
                 "iteration": 1,
@@ -62,7 +62,7 @@
         },
         {
             "name": "a1_i2",
-            "shader": "star_streak",
+            "shader": "starglow_streak_pass",
             "scale": 0.25,
             "params": {
                 "iteration": 2,
@@ -71,7 +71,7 @@
         },
         {
             "name": "a2_i0",
-            "shader": "star_streak",
+            "shader": "starglow_streak_pass",
             "scale": 0.25,
             "params": {
                 "iteration": 0,
@@ -83,7 +83,7 @@
         },
         {
             "name": "a2_i1",
-            "shader": "star_streak",
+            "shader": "starglow_streak_pass",
             "scale": 0.25,
             "params": {
                 "iteration": 1,
@@ -92,7 +92,7 @@
         },
         {
             "name": "a2_i2",
-            "shader": "star_streak",
+            "shader": "starglow_streak_pass",
             "scale": 0.25,
             "params": {
                 "iteration": 2,
@@ -101,7 +101,7 @@
         },
         {
             "name": "mix",
-            "shader": "star_mix",
+            "shader": "starglow_mix",
             "params": {
                 "axes": 3
             },

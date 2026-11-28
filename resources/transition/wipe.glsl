@@ -1,3 +1,5 @@
+#include "imes.imeslib/transition_common.glsl"
+
 uniform sampler2D to;
 uniform vec4 to_rect;
 uniform float progress;
@@ -8,11 +10,11 @@ uniform vec4 edgecolor;
 uniform float edge;
 uniform vec4 color;
 
+const float EDGE_FADE = 0.05;
+
 vec4 effect(vec4 scene, vec2 uv) {
     if (progress <= 0.0) return scene;
-    vec4 t = texture2D(to, to_rect.xy + uv * to_rect.zw);
-    float a = t.a + color.a * (1.0 - t.a);
-    vec4 dest = vec4((t.rgb * t.a + color.rgb * color.a * (1.0 - t.a)) / max(a, 0.0001), a);
+    vec4 dest = transitionTarget(to, to_rect, uv, color);
     if (progress >= 1.0) return dest;
 
     float aspect = u_resolution.x / u_resolution.y;
@@ -36,7 +38,8 @@ vec4 effect(vec4 scene, vec2 uv) {
     float m = 1.0 - smoothstep(pe - soft, pe, v);
     vec4 outc = mix(scene, dest, m);
     if (edge > 0.0) {
-        float gate = smoothstep(0.0, 0.05, progress) * (1.0 - smoothstep(0.95, 1.0, progress));
+        float gate = smoothstep(0.0, EDGE_FADE, progress) *
+            (1.0 - smoothstep(1.0 - EDGE_FADE, 1.0, progress));
         float band =
             (1.0 - smoothstep(0.0, 1.0, abs(v - (pe - 0.5 * soft)) / edge)) * gate * edgecolor.a;
         outc = vec4(mix(outc.rgb, edgecolor.rgb, band), max(outc.a, band));

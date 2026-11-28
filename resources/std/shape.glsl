@@ -27,8 +27,8 @@ float innerShadow(float d, float dOffset, float blur, float aa) {
 
 float dashRing(vec2 p, float r, float width, float count, float duty, float aa) {
     float l = max(length(p), 0.00001);
-    float turn = fract(angleOf(p) / 6.28318530718 * count);
-    float along = (abs(turn - 0.5) - 0.5 * duty) * 6.28318530718 * l / count;
+    float turn = fract(angleOf(p) / TAU * count);
+    float along = (abs(turn - 0.5) - 0.5 * duty) * TAU * l / count;
     return fill(max(abs(l - r) - 0.5 * width, along), aa);
 }
 

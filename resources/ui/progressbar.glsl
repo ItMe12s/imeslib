@@ -16,6 +16,6 @@ vec4 effect(vec4 scene, vec2 uv) {
     float fx = hq.x * clamp(progress, 0.0, 1.0);
     float bar = fill(sdRoundBox(q - vec2(fx - hq.x, 0.0), vec2(fx, hq.y), min(r, fx)), 1.0);
     bar *= step(0.0001, progress);
-    vec4 base = uiOver(vec4(trackcolor.rgb, trackcolor.a * track), scene);
-    return uiOver(vec4(fillcolor.rgb, fillcolor.a * bar), base);
+    vec4 base = overStraight(vec4(trackcolor.rgb, trackcolor.a * track), scene);
+    return overStraight(vec4(fillcolor.rgb, fillcolor.a * bar), base);
 }

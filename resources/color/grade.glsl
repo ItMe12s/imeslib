@@ -12,9 +12,15 @@ uniform vec4 lift;
 uniform vec4 gamma;
 uniform vec4 gain;
 
+const float TEMPERATURE_SHIFT = 0.25;
+
 vec4 effect(vec4 scene, vec2 uv) {
     vec3 c = scene.rgb * exp2(exposure);
-    c *= vec3(1.0 + 0.25 * temperature, 1.0 - 0.25 * tint, 1.0 - 0.25 * temperature);
+    c *= vec3(
+        1.0 + TEMPERATURE_SHIFT * temperature,
+        1.0 - TEMPERATURE_SHIFT * tint,
+        1.0 - TEMPERATURE_SHIFT * temperature
+    );
 
     vec3 l = lift.rgb + lift.w;
     vec3 g = max(gamma.rgb * gamma.w, vec3(0.0001));
@@ -29,8 +35,7 @@ vec4 effect(vec4 scene, vec2 uv) {
     c = mix(vec3(0.5), c, contrast);
     c += brightness;
 
-    float y = luma(c);
-    c = mix(vec3(y), c, saturation);
+    c = mix(vec3(luma(c)), c, saturation);
 
     float sat = max(max(c.r, c.g), c.b) - min(min(c.r, c.g), c.b);
     c = mix(vec3(luma(c)), c, 1.0 + vibrance * (1.0 - clamp(sat, 0.0, 1.0)));

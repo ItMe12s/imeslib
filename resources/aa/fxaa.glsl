@@ -8,15 +8,17 @@ Libretro GLSL 1.20 FXAA
 https://github.com/libretro/glsl-shaders/blob/master/anti-aliasing/shaders/fxaa.glsl
 */
 
+#include "imes.imeslib/color.glsl"
+
 uniform float threshold;
 uniform float subpixel;
 
 const float FXAA_EDGE_THRESHOLD_MIN = 1.0 / 16.0;
 const float FXAA_SEARCH_THRESHOLD = 1.0 / 4.0;
-const vec3 LUMA = vec3(0.299, 0.587, 0.114);
+const float FXAA_SEARCH_EXTEND = 8.0;
 
 float sampleLuma(vec2 uv) {
-    return dot(texture2D(u_scene, uv).rgb, LUMA);
+    return luma(texture2D(u_scene, uv).rgb);
 }
 
 void advanceSearch(
@@ -108,8 +110,8 @@ vec4 effect(vec4 scene, vec2 uv) {
         negativeUv, -edgeStep, 4.0, edgeLuma, searchThreshold, negativeDelta, negativeReached
     );
 
-    if (!positiveReached) positiveUv += edgeStep * 8.0;
-    if (!negativeReached) negativeUv -= edgeStep * 8.0;
+    if (!positiveReached) positiveUv += edgeStep * FXAA_SEARCH_EXTEND;
+    if (!negativeReached) negativeUv -= edgeStep * FXAA_SEARCH_EXTEND;
 
     float positiveDistance = isHorizontal ? positiveUv.x - uv.x : positiveUv.y - uv.y;
     float negativeDistance = isHorizontal ? uv.x - negativeUv.x : uv.y - negativeUv.y;

@@ -3,7 +3,7 @@
         {
             "name": "h",
             "shader": "gauss_pass",
-            "scale": 1,
+            "scale": 0.5,
             "params": {
                 "direction": [
                     1,

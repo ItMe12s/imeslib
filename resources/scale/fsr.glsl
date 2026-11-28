@@ -26,6 +26,7 @@ THE SOFTWARE.
 uniform float strength;
 
 const mediump float fsrEpsilon = 1e-4;
+const float FSR_DIR_EPSILON = 1.0 / 32768.0;
 
 mediump float tapLuma(mediump vec3 color) {
     return color.b * 0.5 + (color.r * 0.5 + color.g);
@@ -121,7 +122,7 @@ vec4 effect(vec4 scene, vec2 uv) {
 
     vec2 dir2 = dir * dir;
     float dirR = dir2.x + dir2.y;
-    bool zero = dirR < (1.0 / 32768.0);
+    bool zero = dirR < FSR_DIR_EPSILON;
     dirR = zero ? 1.0 : inversesqrt(max(dirR, 1e-10));
     dir.x = zero ? 1.0 : dir.x;
     dir *= vec2(dirR);

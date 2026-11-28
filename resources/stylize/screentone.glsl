@@ -1,3 +1,5 @@
+#include "imes.imeslib/stylize_common.glsl"
+
 uniform int mode;
 uniform float frequency;
 uniform float angle;
@@ -19,7 +21,7 @@ vec2 fromCell(vec2 q, float a, float freq) {
 }
 
 float toneOf(vec3 rgb, int ch) {
-    if (ch == 4) return 1.0 - dot(rgb, vec3(0.2126, 0.7152, 0.0722));
+    if (ch == 4) return 1.0 - dot(rgb, LUMA);
     vec3 cmy = 1.0 - rgb;
     float k = min(min(cmy.x, cmy.y), cmy.z);
     if (ch == 3) return k;
@@ -33,11 +35,10 @@ float screenCover(vec2 pix, float a, float freq, int ch, bool lines) {
     vec2 center = lines ? vec2(q.x, id.y + 0.5) : id + 0.5;
     vec2 cuv = fromCell(center, a, freq) / u_resolution;
     float tone = clamp(toneOf(sceneAt(cuv).rgb, ch), 0.0, 1.0);
-    vec2 f = q - id - 0.5;
     float w = 0.5 / freq;
-    float d = lines ? abs(f.y) - tone * 0.5 : length(f) - sqrt(tone) * 0.564;
-    float cover = 1.0 - smoothstep(-w, w, d);
-    if (!lines) cover = max(cover, smoothstep(0.9, 1.0, tone));
+    float cover;
+    if (lines) cover = 1.0 - smoothstep(-w, w, abs(q.y - id.y - 0.5) - tone * 0.5);
+    else cover = max(halftoneDot(q, tone, w), smoothstep(0.9, 1.0, tone));
     return cover * smoothstep(0.0, 0.03, tone);
 }
 

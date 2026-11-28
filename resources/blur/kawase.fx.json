@@ -3,7 +3,7 @@
         {
             "name": "k0",
             "shader": "kawase_pass",
-            "scale": 1,
+            "scale": 0.5,
             "params": {
                 "offset": 0
             }
@@ -11,7 +11,7 @@
         {
             "name": "k1",
             "shader": "kawase_pass",
-            "scale": 1,
+            "scale": 0.5,
             "params": {
                 "offset": 1
             }
@@ -19,7 +19,7 @@
         {
             "name": "k2",
             "shader": "kawase_pass",
-            "scale": 1,
+            "scale": 0.5,
             "params": {
                 "offset": 2
             }
@@ -27,7 +27,7 @@
         {
             "name": "k3",
             "shader": "kawase_pass",
-            "scale": 1,
+            "scale": 0.5,
             "params": {
                 "offset": 2
             }

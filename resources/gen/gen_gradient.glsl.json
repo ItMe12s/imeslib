@@ -68,7 +68,7 @@
         "type": "bool",
         "default": false
     },
-    "dither": {
+    "dithering": {
         "type": "bool",
         "default": true
     },

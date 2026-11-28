@@ -1,4 +1,4 @@
-#include "imes.imeslib/simlib.glsl"
+#include "imes.imeslib/sim_common.glsl"
 
 uniform float refraction;
 uniform float specular;

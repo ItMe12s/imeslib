@@ -1,4 +1,4 @@
-#include "imes.imeslib/simlib.glsl"
+#include "imes.imeslib/sim_common.glsl"
 
 uniform float amount;
 
@@ -11,8 +11,8 @@ vec3 firePalette(float h) {
 }
 
 vec4 effect(vec4 scene, vec2 uv) {
-    vec2 c = (floor(uv / u_sceneTexel) + 0.5) * u_sceneTexel;
-    float h = floor(texture2D(u_scene, c).r * 36.0 + 0.5);
+    vec2 c = simCenter(uv);
+    float h = floor(texture2D(u_scene, c).r * DOOMFIRE_HEAT_MAX + 0.5);
     vec4 base = straightAlpha(texture2D(u_input, uv));
-    return simOver(base, firePalette(h), min(h / 5.0, 1.0) * amount);
+    return overStraight(vec4(firePalette(h), min(h / 5.0, 1.0) * amount), base);
 }

@@ -2,7 +2,7 @@
     "passes": [
         {
             "name": "bright",
-            "shader": "bloom_prefilter",
+            "shader": "bloom_prefilter_pass",
             "scale": 0.5,
             "params": {
                 "threshold": 0.8,
@@ -11,17 +11,17 @@
         },
         {
             "name": "ghosts",
-            "shader": "flare_ghosts",
+            "shader": "lensflare_ghosts_pass",
             "scale": 0.25
         },
         {
             "name": "blur",
-            "shader": "bloom_down",
+            "shader": "bloom_down_pass",
             "scale": 0.25
         },
         {
             "name": "mix",
-            "shader": "flare_mix"
+            "shader": "lensflare_mix"
         }
     ],
     "aliases": {

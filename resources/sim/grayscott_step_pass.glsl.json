@@ -1,0 +1,20 @@
+{
+    "feed": {
+        "type": "float",
+        "default": 0.055,
+        "min": 0.01,
+        "max": 0.1
+    },
+    "kill": {
+        "type": "float",
+        "default": 0.062,
+        "min": 0.04,
+        "max": 0.075
+    },
+    "preset": {
+        "type": "int",
+        "default": 0,
+        "min": 0,
+        "max": 4
+    }
+}

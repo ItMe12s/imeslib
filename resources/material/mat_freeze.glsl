@@ -15,7 +15,7 @@ vec4 material(vec4 src, vec2 uv, vec2 local) {
     vec2 cell = floor(p);
     float seed = hash12(cell);
     float on = step(0.9, hash12(cell + vec2(7.3, 2.9)));
-    float twinkle = max(sin(u_time * speed + seed * 6.2831853), 0.0);
+    float twinkle = max(sin(u_time * speed + seed * TAU), 0.0);
     float shape = 1.0 - smoothstep(0.0, 0.4, length(fract(p) - 0.5));
     c += vec3(0.85, 0.96, 1.0) * on * twinkle * twinkle * shape * amount;
     return vec4(c * src.a, src.a);

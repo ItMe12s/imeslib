@@ -2,26 +2,26 @@
     "passes": [
         {
             "name": "s1",
-            "shader": "grayscott_first",
+            "shader": "grayscott_state",
             "scale": 0.5,
             "filter": "nearest",
             "prev": "s4"
         },
         {
             "name": "s2",
-            "shader": "grayscott_step",
+            "shader": "grayscott_step_pass",
             "scale": 0.5,
             "filter": "nearest"
         },
         {
             "name": "s3",
-            "shader": "grayscott_step",
+            "shader": "grayscott_step_pass",
             "scale": 0.5,
             "filter": "nearest"
         },
         {
             "name": "s4",
-            "shader": "grayscott_step",
+            "shader": "grayscott_step_pass",
             "scale": 0.5,
             "filter": "nearest"
         },

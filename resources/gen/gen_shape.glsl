@@ -16,17 +16,24 @@ uniform vec4 shadowcolor;
 uniform float blur;
 uniform float amount;
 
+const float STAR_RATIO = 0.45;
+const float ARC_APERTURE = 1.6;
+const float HEART_SCALE = 0.85;
+const float MIN_BAND = 2.0;
+const float GLOW_FALLOFF = 3.0;
+
 float shapeDist(vec2 p, vec2 h) {
     float m = min(h.x, h.y);
+    float band = 0.5 * max(rounding, MIN_BAND);
     if (shape == 0) return sdCircle(p, m);
     if (shape == 1) return sdBox(p, h);
     if (shape == 2) return sdRoundBox(p, h, min(rounding, m));
     if (shape == 3) return sdTriangle(p, vec2(-h.x, -h.y), vec2(h.x, -h.y), vec2(0.0, h.y));
     if (shape == 4) return sdNGon(p, m, max(floor(count), 3.0));
-    if (shape == 5) return sdStar(p, m, max(floor(count), 3.0), 0.45);
-    if (shape == 6) return sdHeart(p, m * 0.85);
-    if (shape == 7) return sdRing(p, m - 0.5 * max(rounding, 2.0), 0.5 * max(rounding, 2.0));
-    if (shape == 8) return sdArc(p, 1.6, m - 0.5 * max(rounding, 2.0), 0.5 * max(rounding, 2.0));
+    if (shape == 5) return sdStar(p, m, max(floor(count), 3.0), STAR_RATIO);
+    if (shape == 6) return sdHeart(p, m * HEART_SCALE);
+    if (shape == 7) return sdRing(p, m - band, band);
+    if (shape == 8) return sdArc(p, ARC_APERTURE, m - band, band);
     if (shape == 9) return sdCross(p, vec2(h.x, 0.3 * m));
     if (shape == 10) return sdRoundedX(p, 0.8 * m, 0.16 * m);
     if (shape == 11) return sdMoon(p, 0.45 * m, m, 0.8 * m);
@@ -57,7 +64,7 @@ vec4 effect(vec4 scene, vec2 uv) {
         float ds = shapeDist(rot2(-a) * (p - shadow), h);
         g = layer(shadowcolor, dropShadow(ds, blur, aa));
     }
-    if (glow > 0.0) g = over(layer(glowcolor, glowExp(d, 3.0 / glow, aa)), g);
+    if (glow > 0.0) g = over(layer(glowcolor, glowExp(d, GLOW_FALLOFF / glow, aa)), g);
     g = over(layer(fillcolor, fill(d, aa)), g);
     if (strokewidth > 0.0) g = over(layer(strokecolor, stroke(d, strokewidth, aa)), g);
     float k = g.a * clamp(amount, 0.0, 1.0);

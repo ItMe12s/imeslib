@@ -54,7 +54,7 @@ Public types live in `include/vfx.hpp`.
 - [x] Builtins `u_time`, `u_delta`, `u_resolution`, `u_texel`, `u_sceneTexel`, `u_scene`, `u_input`, `u_prev`, `u_anchor`, `u_zoom`
 - [x] `u_prev` is last frame's output of this pass, allocated only when used
 - [x] `#include "file.glsl"` with `#line` remap
-- [x] ES 1.00 safe stdlib `hash`, `noise`, `fbm`, `sdf`, `color`, `easing`, `bits`, `dither`, `shape`, `pattern`, `particle`
+- [x] ES 1.00 safe stdlib `math`, `hash`, `noise`, `fbm`, `sdf`, `color`, `easing`, `bits`, `dither`, `shape`, `pattern`, `particle`
 - [x] Noise from stegu webgl-noise (MIT header in `noise.glsl`), sdf and cosine palette written from scratch (IQ has no license)
 - [x] Credits in `README.md`
 - [x] Dependent mods found by scanning loaded mods at startup, then on `ModStateEvent`
@@ -208,27 +208,30 @@ Public types live in `include/vfx.hpp`.
 - [x] Pixel-size params mean pixels at 1080p and scale by builtin `u_px` (pass pixels per 1080p pixel), AA widths and blur radius multipliers stay real pixels and texels
 - [x] Texture params with no useful default get no sidecar entry, a `view` default would force a game capture
 - [x] `tools/check.ps1` rejects uniforms named like GLSL builtins or reserved words
-- [x] `blur/` gauss and box tiers, kawase and dualkawase tiers, zoomblur, motionblur, spinblur, bokeh tiers, kuwahara, median
+- [x] `blur/` gauss, box, kawase, dualkawase, zoomblur, motionblur, spinblur
 - [x] `blur/` composites tiltshift, acrylic, glow, dropshadow, orton
-- [x] `bloom/` bloom tiers, lensflare, starglow (4, 6 and 8 points), god rays graph
+- [x] `bloom/` bloom, lensflare, starglow, godrays graph
 - [x] `color/` grade, levels, curves, channelmix, smh, lut, tonemap, grayscale, sepia, invert, duotone, posterize, threshold
 - [x] `curves_identity.png` and `lut_identity.png` are the defaults, stdlib `lut3dRect` samples through the texture rect
 - [x] `lens/` vignette, chromatic, chromatic_spectral, lensdistort, grain, lightleak, retrofilm
-- [x] `stylize/` pixelate, mosaic, ordered_dither (`bluenoise64.png`), ascii, crosshatch, toon, screentone, manga, sketch, watercolor, edges, outline, emboss, xdog, crt, scanlines, vhs, glitch, kaleidoscope, mirror, voronoiglass, shatter
+- [x] `stylize/` pixelate, mosaic, ordered_dither (`bluenoise64.png`), ascii, crosshatch, toon, screentone, manga, sketch, watercolor, edges, outline, emboss, xdog, bokeh, kuwahara, median, crt, scanlines, vhs, glitch, kaleidoscope, mirror, voronoiglass, shatter
 - [x] `anime/` focuslines, impactframe, starburst, magiccircle, chargeswirl, glints, smear
 - [x] `distort/` shockwave, ripple, heathaze, swirl, pinch, wave, fisheye, displace, underwater, rainglass
-- [x] `screen/` shake (`trauma`), zoompunch (`progress`)
+- [x] `camera/` shake (`trauma`), zoompunch (`progress`)
 - [x] `transition/` fade, wipe, dissolve, exact at `progress` 0 and 1, destination is texture `to` over `color`
 - [x] `temporal/` trails, afterimage, feedback, echo, datamosh, freeze, history decays to exactly 0
 - [x] `sharpen/` cas, unsharp graph, highpass
-- [x] `aa/` fxaa, fxaa_low, smaa and smaa_ultra graphs with `smaa_area.png` and `smaa_search.png`
+- [x] `aa/` fxaa and smaa graph with `smaa_area.png` and `smaa_search.png`
 - [x] `gen/` gen_shape, gen_pattern, gen_gradient, gen_noise, 12 particle effects, fire, smoke, clouds, sky, plasma, aurora, lava, caustics, explosion, orb, lightning, arc, beam, portal, shield, hologram, galaxy, nebula, rainbow
 - [x] `sim/` graphs trails_brush, ripples, dye, doomfire, life, sand, heat, grayscott (4 steps per frame through `prev`), stateless metaballs
 - [x] ripples and grayscott keep state in all 4 channels, opaque targets only
 - [x] `material/` 17 `mat_` sprite materials, neighbor taps skip texels outside `u_uvRect`
 - [x] `util/` lumakey, chromakey, mask, crop, transform, tile, colorfill
-- [x] `ui/` roundmask, squircle, border, panelshadow, progressbar, progressring, shimmer, shine, pulse, colorwheel, checker, glasscard graph
+- [x] `ui/` roundmask, squircle, border, panelshadow, progressbar, progressring, shine, pulse, colorwheel, checker, glasscard graph
 - [x] `debug/` debug_uv, debug_channel, debug_heatmap, debug_zebra, debug_pixelgrid, debug_alpha, debug_peaking, debug_split, debug_waveform, debug_diff graph
+- [x] One quality per effect, no `_low`, `_high` or `_ultra` variants
+- [x] Shared constants in std `math` (`PI`, `TAU`, `GOLDEN_ANGLE`, `SQRT1_2`, `SQRT3`, Rec.709 `LUMA`, `REF_FPS`, `QUANT`), helpers `perFrame`, `premul`, `unpremul`, `overStraight`
+- [x] Graph-only shaders are `<graph>_<role>_pass`, final composites `<graph>_mix`, sim state `<graph>_state`, include-only files `*_common`
 - [ ] Tester "Built-ins" page cycles every `imes.imeslib/` shader on Scene, Game and Hud in game
 - [ ] Same size at 1080p, 4K, render scale 0.5 and on a Node target in game
 - [ ] Dropshadow `offset` sign, glow on Node and Hud in game

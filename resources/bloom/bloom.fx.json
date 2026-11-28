@@ -2,27 +2,27 @@
     "passes": [
         {
             "name": "pre",
-            "shader": "bloom_prefilter",
+            "shader": "bloom_prefilter_pass",
             "scale": 0.5
         },
         {
             "name": "down1",
-            "shader": "bloom_down",
+            "shader": "bloom_down_pass",
             "scale": 0.25
         },
         {
             "name": "down2",
-            "shader": "bloom_down",
+            "shader": "bloom_down_pass",
             "scale": 0.125
         },
         {
             "name": "down3",
-            "shader": "bloom_down",
+            "shader": "bloom_down_pass",
             "scale": 0.0625
         },
         {
             "name": "up2",
-            "shader": "bloom_up",
+            "shader": "bloom_up_pass",
             "scale": 0.125,
             "inputs": {
                 "u_down": "down2"
@@ -30,7 +30,7 @@
         },
         {
             "name": "up1",
-            "shader": "bloom_up",
+            "shader": "bloom_up_pass",
             "scale": 0.25,
             "inputs": {
                 "u_down": "down1"
@@ -38,7 +38,7 @@
         },
         {
             "name": "up0",
-            "shader": "bloom_up",
+            "shader": "bloom_up_pass",
             "scale": 0.5,
             "inputs": {
                 "u_down": "pre"

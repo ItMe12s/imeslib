@@ -1,4 +1,5 @@
 #include "imes.imeslib/fbm.glsl"
+#include "imes.imeslib/math.glsl"
 
 uniform float wobble;
 uniform float levels;
@@ -22,7 +23,7 @@ vec4 effect(vec4 scene, vec2 uv) {
 
     float grain = fbm(pix / 3.0, 3.0) * 0.6 + fbm(pix / 40.0, 2.0) * 0.4;
     col *= 1.0 + (grain - 0.5) * paper;
-    float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+    float l = dot(col, LUMA);
     col = mix(vec3(l), col, saturation);
     return vec4(mix(orig.rgb, clamp(col, 0.0, 1.0), amount), orig.a);
 }

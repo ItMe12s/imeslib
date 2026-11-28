@@ -1,4 +1,4 @@
-#include "imes.imeslib/simlib.glsl"
+#include "imes.imeslib/sim_common.glsl"
 
 uniform float amount;
 
@@ -10,5 +10,5 @@ vec4 effect(vec4 scene, vec2 uv) {
     c = mix(c, vec3(1.0, 1.0, 0.55), clamp(t - 3.0, 0.0, 1.0));
     c = mix(c, vec3(1.0), clamp(t - 4.0, 0.0, 1.0));
     vec4 base = straightAlpha(texture2D(u_input, uv));
-    return simOver(base, c, smoothstep(0.0, 0.75, t) * amount);
+    return overStraight(vec4(c, smoothstep(0.0, 0.75, t) * amount), base);
 }

@@ -7,18 +7,18 @@ uniform float noise;
 uniform float saturation;
 uniform float headswitch;
 
+const vec3 YIQ_Y = vec3(0.299, 0.587, 0.114);
+const float FPS = 30.0;
+const float BAND_COUNT = 48.0;
+
 vec3 toYiq(vec3 c) {
-    return vec3(
-        dot(c, vec3(0.299, 0.587, 0.114)),
-        dot(c, vec3(0.596, -0.274, -0.322)),
-        dot(c, vec3(0.211, -0.523, 0.312))
-    );
+    return vec3(dot(c, YIQ_Y), dot(c, vec3(0.596, -0.274, -0.322)), dot(c, vec3(0.211, -0.523, 0.312)));
 }
 
 vec4 effect(vec4 scene, vec2 uv) {
-    float t = mod(floor(u_time * 30.0), 512.0);
+    float t = mod(floor(u_time * FPS), 512.0);
     float row = floor(uv.y * u_resolution.y * 0.5);
-    float band = floor(uv.y * 48.0);
+    float band = floor(uv.y * BAND_COUNT);
     float rowHash = hash12(vec2(row, t));
     float bandHash = hash12(vec2(band, t));
     float bandGate = step(0.92, hash12(vec2(band + 7.0, t)));

@@ -2,12 +2,12 @@
     "passes": [
         {
             "name": "wave",
-            "shader": "debug_waveform_pass",
+            "shader": "debug_waveform_trace_pass",
             "scale": 0.5
         },
         {
             "name": "copy",
-            "shader": "debug_waveform_copy"
+            "shader": "debug_copy_pass"
         }
     ],
     "aliases": {

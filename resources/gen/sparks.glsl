@@ -1,3 +1,4 @@
+#include "imes.imeslib/gen_common.glsl"
 #include "imes.imeslib/particle.glsl"
 
 uniform float density;
@@ -8,17 +9,22 @@ uniform int layers;
 uniform vec4 color;
 uniform float amount;
 
+const float MAX_SIZE = 0.1;
+const float STRETCH = 0.35;
+const vec2 VELOCITY = vec2(0.4, 0.0);
+const float TIME_SCALE = 2.0;
+
 vec4 effect(vec4 scene, vec2 uv) {
-    vec2 base = rot2(-radians(direction)) * (uv * u_resolution / u_resolution.y * density);
-    base.x *= 0.35;
-    float aa = density / u_resolution.y;
-    float sz = min(size * density / 1080.0, 0.1);
+    vec2 base = rot2(-radians(direction)) * (layerBase(uv, density));
+    base.x *= STRETCH;
+    float aa = layerAA(density);
+    float sz = spriteSize(size, density, MAX_SIZE);
     float m = 0.0;
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < MAX_LAYERS; i++) {
         if (i >= layers) break;
-        float k = 1.0 + 0.7 * float(i);
-        vec2 q = base * k + float(i) * vec2(11.3, 5.7);
-        m += particle(q, vec2(0.4, 0.0), u_time * speed * 2.0, sz, aa * k) * (1.0 - 0.3 * float(i));
+        float k;
+        vec2 q = layerCoord(base, i, k);
+        m += particle(q, VELOCITY, u_time * speed * TIME_SCALE, sz, aa * k) * layerFade(i);
     }
     return vec4(scene.rgb + color.rgb * color.a * min(m, 1.0) * amount, scene.a);
 }

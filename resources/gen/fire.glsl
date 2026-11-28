@@ -7,13 +7,17 @@ uniform float speed;
 uniform vec4 color;
 uniform float amount;
 
+const vec3 EMBER_TINT = vec3(0.35, 0.08, 0.05);
+const vec3 FLAME_TIP = vec3(1.0, 0.85, 0.3);
+const vec3 WHITE_HOT = vec3(1.0, 0.96, 0.8);
+
 vec3 fireRamp(float t, vec3 c) {
-    vec3 c0 = c * vec3(0.35, 0.08, 0.05);
-    vec3 c2 = mix(c, vec3(1.0, 0.85, 0.3), 0.7);
+    vec3 c0 = c * EMBER_TINT;
+    vec3 c2 = mix(c, FLAME_TIP, 0.7);
     vec3 r = mix(vec3(0.0), c0, smoothstep(0.0, 0.25, t));
     r = mix(r, c, smoothstep(0.25, 0.5, t));
     r = mix(r, c2, smoothstep(0.5, 0.75, t));
-    return mix(r, vec3(1.0, 0.96, 0.8), smoothstep(0.75, 1.0, t));
+    return mix(r, WHITE_HOT, smoothstep(0.75, 1.0, t));
 }
 
 vec4 effect(vec4 scene, vec2 uv) {

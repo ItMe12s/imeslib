@@ -1,3 +1,5 @@
+#include "imes.imeslib/math.glsl"
+
 // 2D
 float sdCircle(vec2 p, float r) {
     return length(p) - r;
@@ -33,7 +35,7 @@ float sdTriangle(vec2 p, vec2 a, vec2 b, vec2 c) {
 }
 
 float sdNGon(vec2 p, float r, float n) {
-    float an = 6.28318530718 / n;
+    float an = TAU / n;
     float a = mod(angleOf(p.yx), an) - 0.5 * an;
     vec2 q = length(p) * vec2(cos(a), abs(sin(a)));
     float apothem = r * cos(0.5 * an);
@@ -50,7 +52,7 @@ float sdHexagon(vec2 p, float r) {
 }
 
 float sdStar(vec2 p, float r, float n, float ratio) {
-    float an = 3.14159265359 / n;
+    float an = PI / n;
     float a = abs(mod(angleOf(p.yx) + an, 2.0 * an) - an);
     vec2 q = length(p) * vec2(cos(a), sin(a));
     vec2 tip = vec2(r, 0.0);
@@ -62,9 +64,9 @@ float sdStar(vec2 p, float r, float n, float ratio) {
 
 float sdHeart(vec2 p, float s) {
     vec2 q = vec2(abs(p.x), p.y) / s + vec2(0.0, 0.78);
-    vec2 v = q - vec2(0.0, 0.70710678);
-    vec2 r = vec2(v.x + v.y, v.y - v.x) * 0.70710678;
-    return min(sdBox(r, vec2(0.5)), length(q - vec2(0.35355339, 1.06066017)) - 0.5) * s;
+    vec2 v = q - vec2(0.0, SQRT1_2);
+    vec2 r = vec2(v.x + v.y, v.y - v.x) * SQRT1_2;
+    return min(sdBox(r, vec2(0.5)), length(q - vec2(0.5, 1.5) * SQRT1_2) - 0.5) * s;
 }
 
 float sdArc(vec2 p, float a, float r, float t) {

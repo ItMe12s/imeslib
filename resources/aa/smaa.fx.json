@@ -2,16 +2,16 @@
     "passes": [
         {
             "name": "edges",
-            "shader": "smaa_edges"
+            "shader": "smaa_edges_pass"
         },
         {
             "name": "weights",
-            "shader": "smaa_weights",
+            "shader": "smaa_weights_pass",
             "filter": "nearest"
         },
         {
             "name": "blend",
-            "shader": "smaa_blend"
+            "shader": "smaa_mix"
         }
     ]
 }

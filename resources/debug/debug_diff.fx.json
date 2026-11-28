@@ -2,11 +2,11 @@
     "passes": [
         {
             "name": "store",
-            "shader": "debug_diff_store"
+            "shader": "debug_copy_pass"
         },
         {
             "name": "diff",
-            "shader": "debug_diff_pass",
+            "shader": "debug_diff_mix",
             "prev": "store"
         }
     ],

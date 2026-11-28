@@ -20,7 +20,7 @@ float dots(vec2 p, float radius, float aa) {
 
 float zigzag(vec2 p, float width, float aa) {
     float dy = fract(p.y - (abs(fract(p.x) - 0.5) - 0.25) + 0.5) - 0.5;
-    return fill(abs(dy) * 0.70710678 - 0.5 * width, aa);
+    return fill(abs(dy) * SQRT1_2 - 0.5 * width, aa);
 }
 
 float rings(vec2 p, float width, float aa) {
@@ -28,21 +28,21 @@ float rings(vec2 p, float width, float aa) {
 }
 
 float spiral(vec2 p, float arms, float density, float width, float aa) {
-    return stripes(length(p) * density - arms * angleOf(p) / 6.28318530718, width, aa);
+    return stripes(length(p) * density - arms * angleOf(p) / TAU, width, aa);
 }
 
 float sunburst(vec2 p, float rays, float duty, float aa) {
-    return stripes(angleOf(p) / 6.28318530718 * rays, duty, aa);
+    return stripes(angleOf(p) / TAU * rays, duty, aa);
 }
 
 vec4 hexCell(vec2 p) {
-    vec2 s = vec2(1.0, 1.7320508);
+    vec2 s = vec2(1.0, SQRT3);
     vec2 a = mod(p, s) - 0.5 * s;
     vec2 b = mod(p - 0.5 * s, s) - 0.5 * s;
     vec2 g = dot(a, a) < dot(b, b) ? a : b;
-    vec2 id = floor(vec2((p.x - g.x) * 2.0, (p.y - g.y) / 0.8660254) + 0.5);
+    vec2 id = floor(vec2((p.x - g.x) * 2.0, (p.y - g.y) / (SQRT3 * 0.5)) + 0.5);
     vec2 q = abs(g);
-    return vec4(id, 0.5 - max(q.x, dot(q, vec2(0.5, 0.8660254))), length(g));
+    return vec4(id, 0.5 - max(q.x, dot(q, vec2(0.5, SQRT3 * 0.5))), length(g));
 }
 
 float truchet(vec2 p, float width, float aa) {

@@ -6,8 +6,11 @@ uniform float seed;
 uniform float reset;
 uniform float trail;
 
+const float ALIVE = 0.75;
+const float DYING = 0.25;
+
 float aliveAt(vec2 uv) {
-    return step(0.75, texture2D(u_prev, uv).r);
+    return step(ALIVE, texture2D(u_prev, uv).r);
 }
 
 vec4 effect(vec4 scene, vec2 uv) {
@@ -24,16 +27,16 @@ vec4 effect(vec4 scene, vec2 uv) {
             aliveAt(uv + vec2(o.x, -o.y)) + aliveAt(uv + vec2(-o.x, 0.0)) +
             aliveAt(uv + vec2(o.x, 0.0)) + aliveAt(uv + vec2(-o.x, o.y)) +
             aliveAt(uv + vec2(0.0, o.y)) + aliveAt(uv + vec2(o.x, o.y));
-        bool alive = cur > 0.75;
+        bool alive = cur > ALIVE;
         if (rule == 0) {
             nr = (n > 2.5 && n < 3.5) || (alive && n > 1.5 && n < 2.5) ? 1.0 : 0.0;
         }
         else if (alive) nr = 0.5;
-        else if (cur > 0.25) nr = 0.0;
+        else if (cur > DYING) nr = 0.0;
         else nr = n > 1.5 && n < 2.5 ? 1.0 : 0.0;
     }
-    float g = max(pv.g * pow(max(trail, 0.0001), u_delta * 60.0) - 1.0 / 255.0, 0.0);
-    if (nr > 0.75) g = 1.0;
-    else if (nr > 0.25) g = max(g, 0.5);
+    float g = max(pv.g * perFrame(trail) - QUANT, 0.0);
+    if (nr > ALIVE) g = 1.0;
+    else if (nr > DYING) g = max(g, 0.5);
     return vec4(nr, g, 0.0, 1.0);
 }

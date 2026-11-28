@@ -15,7 +15,7 @@ float dust(vec2 p, float t, float aa) {
 }
 
 float embers(vec2 p, float t, float aa) {
-    float flicker = 0.7 + 0.3 * sin(t * 9.0 + hash12(floor(p)) * 6.28318530718);
+    float flicker = 0.7 + 0.3 * sin(t * 9.0 + hash12(floor(p)) * TAU);
     return particle(p, vec2(0.1, 0.4), t * 0.5, 0.06, aa) * flicker;
 }
 

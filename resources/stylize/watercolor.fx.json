@@ -2,7 +2,7 @@
     "passes": [
         {
             "name": "d0",
-            "shader": "dualkawase_down",
+            "shader": "dualkawase_down_pass",
             "scale": 0.5,
             "params": {
                 "radius": 2
@@ -10,7 +10,7 @@
         },
         {
             "name": "d1",
-            "shader": "dualkawase_down",
+            "shader": "dualkawase_down_pass",
             "scale": 0.25,
             "params": {
                 "radius": 2
@@ -18,7 +18,7 @@
         },
         {
             "name": "u0",
-            "shader": "dualkawase_up",
+            "shader": "dualkawase_up_pass",
             "scale": 0.5,
             "params": {
                 "radius": 2
@@ -26,7 +26,7 @@
         },
         {
             "name": "u1",
-            "shader": "dualkawase_up",
+            "shader": "dualkawase_up_pass",
             "scale": 1,
             "params": {
                 "radius": 2
