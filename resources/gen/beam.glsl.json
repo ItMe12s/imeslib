@@ -1,0 +1,59 @@
+{
+    "target": {
+        "type": "vec2",
+        "default": [
+            0.9,
+            0.5
+        ],
+        "min": -1,
+        "max": 2
+    },
+    "width": {
+        "type": "float",
+        "default": 14,
+        "min": 1,
+        "max": 200
+    },
+    "halo": {
+        "type": "float",
+        "default": 60,
+        "min": 1,
+        "max": 600
+    },
+    "taper": {
+        "type": "float",
+        "default": 120,
+        "min": 1,
+        "max": 2000
+    },
+    "speed": {
+        "type": "float",
+        "default": 2,
+        "min": -20,
+        "max": 20
+    },
+    "color": {
+        "type": "color",
+        "default": [
+            1,
+            0.15,
+            0.2,
+            1
+        ]
+    },
+    "corecolor": {
+        "type": "color",
+        "default": [
+            1,
+            0.9,
+            0.9,
+            1
+        ]
+    },
+    "amount": {
+        "type": "float",
+        "default": 1,
+        "min": 0,
+        "max": 1
+    }
+}

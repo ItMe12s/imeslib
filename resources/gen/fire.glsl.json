@@ -1,0 +1,41 @@
+{
+    "height": {
+        "type": "float",
+        "default": 600,
+        "min": 10,
+        "max": 3000
+    },
+    "width": {
+        "type": "float",
+        "default": 300,
+        "min": 10,
+        "max": 3000
+    },
+    "turbulence": {
+        "type": "float",
+        "default": 1,
+        "min": 0,
+        "max": 2
+    },
+    "speed": {
+        "type": "float",
+        "default": 1,
+        "min": 0,
+        "max": 10
+    },
+    "color": {
+        "type": "color",
+        "default": [
+            1,
+            0.35,
+            0.05,
+            1
+        ]
+    },
+    "amount": {
+        "type": "float",
+        "default": 1,
+        "min": 0,
+        "max": 1
+    }
+}

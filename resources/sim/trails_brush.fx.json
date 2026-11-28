@@ -1,0 +1,33 @@
+{
+    "passes": [
+        {
+            "name": "state",
+            "shader": "trails_brush_state",
+            "scale": 0.5
+        },
+        {
+            "name": "mix",
+            "shader": "trails_brush_mix"
+        }
+    ],
+    "aliases": {
+        "decay": [
+            "state.decay"
+        ],
+        "brush": [
+            "state.brush"
+        ],
+        "radius": [
+            "state.radius"
+        ],
+        "color": [
+            "mix.color"
+        ],
+        "mode": [
+            "mix.mode"
+        ],
+        "amount": [
+            "mix.amount"
+        ]
+    }
+}

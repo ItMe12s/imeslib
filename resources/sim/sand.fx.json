@@ -1,0 +1,37 @@
+{
+    "passes": [
+        {
+            "name": "state",
+            "shader": "sand_state",
+            "scale": 0.25,
+            "filter": "nearest"
+        },
+        {
+            "name": "mix",
+            "shader": "sand_mix"
+        }
+    ],
+    "aliases": {
+        "rate": [
+            "state.rate"
+        ],
+        "brush": [
+            "state.brush"
+        ],
+        "radius": [
+            "state.radius"
+        ],
+        "walls": [
+            "state.walls"
+        ],
+        "reset": [
+            "state.reset"
+        ],
+        "color": [
+            "mix.color"
+        ],
+        "wallcolor": [
+            "mix.wallcolor"
+        ]
+    }
+}

@@ -1,0 +1,32 @@
+{
+    "rate": {
+        "type": "float",
+        "default": 30,
+        "min": 1,
+        "max": 120
+    },
+    "cooling": {
+        "type": "float",
+        "default": 0.5,
+        "min": 0.1,
+        "max": 1
+    },
+    "wind": {
+        "type": "float",
+        "default": 0,
+        "min": -1,
+        "max": 1
+    },
+    "emitter": {
+        "type": "int",
+        "default": 0,
+        "min": 0,
+        "max": 2
+    },
+    "radius": {
+        "type": "float",
+        "default": 24,
+        "min": 1,
+        "max": 300
+    }
+}

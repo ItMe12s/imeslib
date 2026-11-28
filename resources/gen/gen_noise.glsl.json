@@ -1,0 +1,59 @@
+{
+    "mode": {
+        "type": "int",
+        "default": 0,
+        "min": 0,
+        "max": 4
+    },
+    "scale": {
+        "type": "float",
+        "default": 4,
+        "min": 0.2,
+        "max": 100
+    },
+    "octaves": {
+        "type": "float",
+        "default": 4,
+        "min": 1,
+        "max": 4
+    },
+    "speed": {
+        "type": "vec2",
+        "default": [
+            0.1,
+            0
+        ],
+        "min": -10,
+        "max": 10
+    },
+    "contrast": {
+        "type": "float",
+        "default": 1.5,
+        "min": 0.1,
+        "max": 8
+    },
+    "lowcolor": {
+        "type": "color",
+        "default": [
+            0,
+            0,
+            0,
+            1
+        ]
+    },
+    "highcolor": {
+        "type": "color",
+        "default": [
+            1,
+            1,
+            1,
+            1
+        ]
+    },
+    "amount": {
+        "type": "float",
+        "default": 1,
+        "min": 0,
+        "max": 1
+    }
+}

@@ -1,0 +1,31 @@
+{
+    "passes": [
+        {
+            "name": "state",
+            "shader": "heat_state",
+            "scale": 0.5,
+            "filter": "nearest"
+        },
+        {
+            "name": "mix",
+            "shader": "heat_mix"
+        }
+    ],
+    "aliases": {
+        "diffusion": [
+            "state.diffusion"
+        ],
+        "decay": [
+            "state.decay"
+        ],
+        "brush": [
+            "state.brush"
+        ],
+        "radius": [
+            "state.radius"
+        ],
+        "amount": [
+            "mix.amount"
+        ]
+    }
+}

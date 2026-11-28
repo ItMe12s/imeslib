@@ -1,0 +1,44 @@
+{
+    "height": {
+        "type": "float",
+        "default": 500,
+        "min": 20,
+        "max": 3000
+    },
+    "scale": {
+        "type": "float",
+        "default": 1,
+        "min": 0.2,
+        "max": 6
+    },
+    "speed": {
+        "type": "float",
+        "default": 1,
+        "min": 0,
+        "max": 10
+    },
+    "color": {
+        "type": "color",
+        "default": [
+            0.2,
+            1,
+            0.5,
+            1
+        ]
+    },
+    "topcolor": {
+        "type": "color",
+        "default": [
+            0.6,
+            0.3,
+            1,
+            1
+        ]
+    },
+    "amount": {
+        "type": "float",
+        "default": 1,
+        "min": 0,
+        "max": 1
+    }
+}

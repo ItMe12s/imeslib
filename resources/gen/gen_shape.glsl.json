@@ -1,0 +1,110 @@
+{
+    "shape": {
+        "type": "int",
+        "default": 1,
+        "min": 0,
+        "max": 13
+    },
+    "size": {
+        "type": "vec2",
+        "default": [
+            300,
+            300
+        ],
+        "min": 1,
+        "max": 4000
+    },
+    "rounding": {
+        "type": "float",
+        "default": 40,
+        "min": 0,
+        "max": 2000
+    },
+    "count": {
+        "type": "float",
+        "default": 5,
+        "min": 3,
+        "max": 24
+    },
+    "angle": {
+        "type": "float",
+        "default": 0,
+        "min": -360,
+        "max": 360
+    },
+    "rotation": {
+        "type": "float",
+        "default": 0,
+        "min": -720,
+        "max": 720
+    },
+    "fillcolor": {
+        "type": "color",
+        "default": [
+            0.2,
+            0.55,
+            1,
+            1
+        ]
+    },
+    "strokecolor": {
+        "type": "color",
+        "default": [
+            1,
+            1,
+            1,
+            1
+        ]
+    },
+    "strokewidth": {
+        "type": "float",
+        "default": 8,
+        "min": 0,
+        "max": 200
+    },
+    "glow": {
+        "type": "float",
+        "default": 0,
+        "min": 0,
+        "max": 600
+    },
+    "glowcolor": {
+        "type": "color",
+        "default": [
+            0.3,
+            0.7,
+            1,
+            0.8
+        ]
+    },
+    "shadow": {
+        "type": "vec2",
+        "default": [
+            14,
+            -14
+        ],
+        "min": -500,
+        "max": 500
+    },
+    "shadowcolor": {
+        "type": "color",
+        "default": [
+            0,
+            0,
+            0,
+            0
+        ]
+    },
+    "blur": {
+        "type": "float",
+        "default": 12,
+        "min": 0,
+        "max": 200
+    },
+    "amount": {
+        "type": "float",
+        "default": 1,
+        "min": 0,
+        "max": 1
+    }
+}

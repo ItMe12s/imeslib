@@ -1,0 +1,81 @@
+{
+    "mode": {
+        "type": "int",
+        "default": 0,
+        "min": 0,
+        "max": 3
+    },
+    "color1": {
+        "type": "color",
+        "default": [
+            0.1,
+            0.1,
+            0.3,
+            1
+        ]
+    },
+    "color2": {
+        "type": "color",
+        "default": [
+            0.6,
+            0.2,
+            0.7,
+            1
+        ]
+    },
+    "color3": {
+        "type": "color",
+        "default": [
+            1,
+            0.5,
+            0.3,
+            1
+        ]
+    },
+    "color4": {
+        "type": "color",
+        "default": [
+            1,
+            0.9,
+            0.5,
+            1
+        ]
+    },
+    "stops": {
+        "type": "vec4",
+        "default": [
+            0,
+            0.33,
+            0.66,
+            1
+        ],
+        "min": 0,
+        "max": 1
+    },
+    "angle": {
+        "type": "float",
+        "default": 90,
+        "min": -360,
+        "max": 360
+    },
+    "scale": {
+        "type": "float",
+        "default": 1,
+        "min": 0.1,
+        "max": 16
+    },
+    "repeat": {
+        "type": "bool",
+        "default": false
+    },
+    "dither": {
+        "type": "bool",
+        "default": true
+    },
+    "amount": {
+        "type": "float",
+        "default": 1,
+        "min": 0,
+        "max": 1
+    }
+}

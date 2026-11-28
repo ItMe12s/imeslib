@@ -341,6 +341,10 @@ namespace imeslib::vfx {
 - [x] Built-in `resources/sharpen/`: cas, unsharp graph, highpass
 - [x] Built-in `resources/aa/`: fxaa, fxaa_low, smaa and smaa_ultra graphs with `smaa_area.png` and `smaa_search.png`
 - [ ] Compare fxaa, cas and smaa against aa-mod in game, and smaa on a transparent target
+- [x] Built-in `resources/gen/`: gen_shape, gen_pattern, gen_gradient, gen_noise, 12 particle effects, fire, smoke, clouds, sky, plasma, aurora, lava, caustics, explosion, orb, lightning, arc, beam, portal, shield, hologram, galaxy, nebula, rainbow
+- [x] Built-in `resources/sim/` graphs: trails_brush, ripples, dye, doomfire, life, sand, heat, grayscott (4 steps per frame through `prev`), and stateless metaballs
+- [x] ripples and grayscott keep state in all 4 channels, opaque targets only
+- [ ] Check sim orientation (fire rises, sand falls), ripples speed at different fps, particle clipping at max size in game
 
 ## Render scale
 

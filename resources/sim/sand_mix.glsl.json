@@ -1,0 +1,20 @@
+{
+    "color": {
+        "type": "color",
+        "default": [
+            0.93,
+            0.78,
+            0.45,
+            1
+        ]
+    },
+    "wallcolor": {
+        "type": "color",
+        "default": [
+            0.35,
+            0.38,
+            0.45,
+            1
+        ]
+    }
+}
