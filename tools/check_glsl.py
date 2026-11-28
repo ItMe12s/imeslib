@@ -11,6 +11,13 @@ ROOT = Path(__file__).resolve().parent.parent
 PROGRAM = ROOT / "src/shader/Program.cpp"
 MODS = [ROOT, ROOT / "imeslibtester"]
 STUB = "vec4 effect(vec4 s, vec2 uv) { return s; }\n"
+BUILTINS = set(
+    "radians degrees sin cos tan asin acos atan pow exp log exp2 log2 sqrt inversesqrt abs sign "
+    "floor ceil fract mod min max clamp mix step smoothstep length distance dot cross normalize "
+    "faceforward reflect refract any all not round trunc roundEven sinh cosh tanh asinh acosh "
+    "atanh modf isnan isinf determinant inverse transpose outerProduct texture half fixed input "
+    "output filter sample active common partition".split()
+)
 
 
 def find_glslang():
@@ -156,6 +163,12 @@ def main():
                     "bad"
                 ):
                     continue
+                source = strip_comments(path.read_text(encoding="utf-8"))
+                for name in re.findall(r"\buniform\s+\w+\s+(\w+)", source):
+                    if name in BUILTINS:
+                        failures.append(
+                            f"{path.relative_to(ROOT).as_posix()}: uniform {name} is a GLSL builtin or reserved word"
+                        )
                 for es in (True, False):
                     label = f"{path.relative_to(ROOT).as_posix()} ({'ES 100' if es else '110'})"
                     try:

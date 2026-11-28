@@ -55,6 +55,7 @@ namespace imeslib {
         uniform float u_intensity;
         uniform vec2 u_anchor;
         uniform float u_zoom;
+        uniform float u_px;
         uniform int u_blend;
         varying vec2 v_uv;
         vec4 straightAlpha(vec4 c) {
@@ -163,6 +164,7 @@ namespace imeslib {
         {"u_intensity", &Builtins::intensity},
         {"u_anchor", &Builtins::anchor},
         {"u_zoom", &Builtins::zoom},
+        {"u_px", &Builtins::px},
         {"u_blend", &Builtins::blend},
         {"u_uvRect", &Builtins::uvRect},
         {"u_quad", &Builtins::quad},

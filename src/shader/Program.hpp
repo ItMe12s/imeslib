@@ -31,6 +31,7 @@ namespace imeslib {
         GLint intensity = -1;
         GLint anchor = -1;
         GLint zoom = -1;
+        GLint px = -1;
         GLint blend = -1;
         GLint uvRect = -1;
         GLint quad = -1;

@@ -99,6 +99,7 @@ namespace imeslib {
             slot.anchorUv.y * screen[3] + screen[1]
         );
         glUniform1f(builtins.zoom, slot.zoom);
+        glUniform1f(builtins.px, static_cast<float>(h) * screen[3] / 1080.f);
         bindOut(0, source);
         drawQuad();
         restoreFilters();
