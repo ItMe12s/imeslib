@@ -1,0 +1,38 @@
+{
+    "curvature": {
+        "type": "float",
+        "default": 0.5,
+        "min": 0,
+        "max": 1
+    },
+    "scanlines": {
+        "type": "float",
+        "default": 1,
+        "min": 0,
+        "max": 1
+    },
+    "mask": {
+        "type": "float",
+        "default": 1,
+        "min": 0,
+        "max": 1
+    },
+    "aberration": {
+        "type": "float",
+        "default": 1,
+        "min": 0,
+        "max": 5
+    },
+    "vignette": {
+        "type": "float",
+        "default": 1,
+        "min": 0,
+        "max": 1
+    },
+    "brightness": {
+        "type": "float",
+        "default": 1,
+        "min": 0,
+        "max": 2
+    }
+}

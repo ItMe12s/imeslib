@@ -1,0 +1,83 @@
+{
+    "passes": [
+        {
+            "name": "a_h",
+            "shader": "gauss_pass",
+            "params": {
+                "direction": [
+                    1,
+                    0
+                ],
+                "radius": 0.8
+            }
+        },
+        {
+            "name": "a_v",
+            "shader": "gauss_pass",
+            "params": {
+                "direction": [
+                    0,
+                    1
+                ],
+                "radius": 0.8
+            }
+        },
+        {
+            "name": "b_h",
+            "shader": "gauss_pass",
+            "params": {
+                "direction": [
+                    1,
+                    0
+                ],
+                "radius": 1.2
+            }
+        },
+        {
+            "name": "b_v",
+            "shader": "gauss_pass",
+            "params": {
+                "direction": [
+                    0,
+                    1
+                ],
+                "radius": 1.2
+            }
+        },
+        {
+            "name": "mix",
+            "shader": "xdog_mix",
+            "inputs": {
+                "u_g1": "a_v"
+            }
+        }
+    ],
+    "aliases": {
+        "radius": [
+            "a_h.radius",
+            "a_v.radius"
+        ],
+        "spread": [
+            "b_h.radius",
+            "b_v.radius"
+        ],
+        "tau": [
+            "mix.tau"
+        ],
+        "eps": [
+            "mix.eps"
+        ],
+        "phi": [
+            "mix.phi"
+        ],
+        "ink": [
+            "mix.ink"
+        ],
+        "paper": [
+            "mix.paper"
+        ],
+        "amount": [
+            "mix.amount"
+        ]
+    }
+}

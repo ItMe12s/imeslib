@@ -6,7 +6,8 @@ void quadrant(vec2 uv, vec2 dir, inout vec4 best, inout float bestVar) {
     float l2 = 0.0;
     for (int i = 0; i < 3; i++) {
         for (int j = 0; j < 3; j++) {
-            vec4 c = texture2D(u_scene, uv + vec2(float(i), float(j)) * dir * spread * u_sceneTexel);
+            vec4 c =
+                texture2D(u_scene, uv + vec2(float(i), float(j)) * dir * spread * u_px * u_sceneTexel);
             float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
             sum += c;
             l1 += l;

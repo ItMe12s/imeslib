@@ -7,7 +7,7 @@ void sortPair(inout vec4 a, inout vec4 b) {
 }
 
 vec4 effect(vec4 scene, vec2 uv) {
-    vec2 o = radius * u_sceneTexel;
+    vec2 o = radius * u_px * u_sceneTexel;
     vec4 v0 = texture2D(u_scene, uv + vec2(-o.x, -o.y));
     vec4 v1 = texture2D(u_scene, uv + vec2(0.0, -o.y));
     vec4 v2 = texture2D(u_scene, uv + vec2(o.x, -o.y));

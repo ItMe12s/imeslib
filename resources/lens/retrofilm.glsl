@@ -20,7 +20,7 @@ vec4 effect(vec4 scene, vec2 uv) {
     vec2 aspect = vec2(u_resolution.x / u_resolution.y, 1.0);
 
     vec2 shake = vec2(weaveNoise(f * 0.4), weaveNoise(f * 0.4 + 57.0)) - 0.5;
-    vec4 c = straightAlpha(texture2D(u_scene, uv + shake * 2.0 * weave * u_sceneTexel));
+    vec4 c = straightAlpha(texture2D(u_scene, uv + shake * 2.0 * weave * u_px * u_sceneTexel));
     vec3 rgb = c.rgb;
 
     vec2 gp = floor(uv * u_resolution / 1.5) + f * vec2(17.3, 31.1);

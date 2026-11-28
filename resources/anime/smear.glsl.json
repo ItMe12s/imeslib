@@ -1,0 +1,23 @@
+{
+    "mode": {
+        "type": "int",
+        "default": 0,
+        "min": 0,
+        "max": 1
+    },
+    "direction": {
+        "type": "vec2",
+        "default": [
+            64,
+            0
+        ],
+        "min": -1000,
+        "max": 1000
+    },
+    "falloff": {
+        "type": "float",
+        "default": 2.5,
+        "min": 0,
+        "max": 8
+    }
+}

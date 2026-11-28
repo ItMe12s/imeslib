@@ -7,7 +7,7 @@ uniform float luma;
 uniform float colored;
 
 vec4 effect(vec4 scene, vec2 uv) {
-    vec2 cell = floor(uv * u_resolution / max(size, 0.1));
+    vec2 cell = floor(uv * u_resolution / (max(size, 0.1) * u_px));
     float seed = mod(floor(u_time * speed), 997.0);
     vec3 p = vec3(cell, seed);
     vec3 n = hash33(p) + hash33(p + vec3(13.7, 91.1, 5.3)) - 1.0;

@@ -1,0 +1,68 @@
+{
+    "spikes": {
+        "type": "float",
+        "default": 24,
+        "min": 4,
+        "max": 80
+    },
+    "inner": {
+        "type": "float",
+        "default": 160,
+        "min": 0,
+        "max": 1500
+    },
+    "outer": {
+        "type": "float",
+        "default": 420,
+        "min": 10,
+        "max": 3000
+    },
+    "jitter": {
+        "type": "float",
+        "default": 0.35,
+        "min": 0,
+        "max": 0.9
+    },
+    "fillcolor": {
+        "type": "color",
+        "default": [
+            1,
+            0.9,
+            0.2,
+            1
+        ]
+    },
+    "outlinecolor": {
+        "type": "color",
+        "default": [
+            0.05,
+            0.02,
+            0.02,
+            1
+        ]
+    },
+    "outline": {
+        "type": "float",
+        "default": 6,
+        "min": 0,
+        "max": 40
+    },
+    "dots": {
+        "type": "float",
+        "default": 14,
+        "min": 0,
+        "max": 60
+    },
+    "fps": {
+        "type": "float",
+        "default": 12,
+        "min": 1,
+        "max": 60
+    },
+    "amount": {
+        "type": "float",
+        "default": 1,
+        "min": 0,
+        "max": 1
+    }
+}

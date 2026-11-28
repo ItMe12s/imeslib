@@ -1,0 +1,66 @@
+{
+    "passes": [
+        {
+            "name": "d0",
+            "shader": "dualkawase_down",
+            "scale": 0.5,
+            "params": {
+                "radius": 2
+            }
+        },
+        {
+            "name": "d1",
+            "shader": "dualkawase_down",
+            "scale": 0.25,
+            "params": {
+                "radius": 2
+            }
+        },
+        {
+            "name": "u0",
+            "shader": "dualkawase_up",
+            "scale": 0.5,
+            "params": {
+                "radius": 2
+            }
+        },
+        {
+            "name": "u1",
+            "shader": "dualkawase_up",
+            "scale": 1,
+            "params": {
+                "radius": 2
+            }
+        },
+        {
+            "name": "mix",
+            "shader": "watercolor_mix"
+        }
+    ],
+    "aliases": {
+        "radius": [
+            "d0.radius",
+            "d1.radius",
+            "u0.radius",
+            "u1.radius"
+        ],
+        "wobble": [
+            "mix.wobble"
+        ],
+        "levels": [
+            "mix.levels"
+        ],
+        "edges": [
+            "mix.edges"
+        ],
+        "paper": [
+            "mix.paper"
+        ],
+        "saturation": [
+            "mix.saturation"
+        ],
+        "amount": [
+            "mix.amount"
+        ]
+    }
+}

@@ -1,0 +1,51 @@
+{
+    "threshold": {
+        "type": "float",
+        "default": 0.5,
+        "min": 0,
+        "max": 1
+    },
+    "fps": {
+        "type": "float",
+        "default": 12,
+        "min": 1,
+        "max": 60
+    },
+    "hold": {
+        "type": "float",
+        "default": 0,
+        "min": 0,
+        "max": 1
+    },
+    "amount": {
+        "type": "float",
+        "default": 1,
+        "min": 0,
+        "max": 1
+    },
+    "accent": {
+        "type": "float",
+        "default": 0.35,
+        "min": 0,
+        "max": 1
+    },
+    "accentcolor": {
+        "type": "color",
+        "default": [
+            0.9,
+            0.05,
+            0.05,
+            1
+        ]
+    },
+    "ink": {
+        "type": "float",
+        "default": 0.8,
+        "min": 0,
+        "max": 1
+    },
+    "flip": {
+        "type": "bool",
+        "default": true
+    }
+}

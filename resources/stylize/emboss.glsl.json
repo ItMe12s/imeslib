@@ -1,0 +1,26 @@
+{
+    "angle": {
+        "type": "float",
+        "default": 135,
+        "min": -180,
+        "max": 180
+    },
+    "strength": {
+        "type": "float",
+        "default": 2,
+        "min": 0,
+        "max": 8
+    },
+    "depth": {
+        "type": "float",
+        "default": 1,
+        "min": 0.25,
+        "max": 6
+    },
+    "amount": {
+        "type": "float",
+        "default": 1,
+        "min": 0,
+        "max": 1
+    }
+}

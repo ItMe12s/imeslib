@@ -12,7 +12,7 @@ uniform float highlight;
 vec4 bokehBlur(vec4 scene, vec2 uv) {
     vec2 aspect = vec2(u_resolution.x / u_resolution.y, 1.0);
     float reach = smoothstep(focus, focus + max(falloff, 0.0001), length((uv - u_anchor) * aspect));
-    float r = radius * (focus > 0.0001 ? reach : 1.0);
+    float r = radius * u_px * (focus > 0.0001 ? reach : 1.0);
     if (r < 0.05) return scene;
     float turn = ign(uv * u_resolution) * 6.2831853;
     float c = cos(turn);

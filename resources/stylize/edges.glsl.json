@@ -1,0 +1,42 @@
+{
+    "mode": {
+        "type": "int",
+        "default": 0,
+        "min": 0,
+        "max": 2
+    },
+    "threshold": {
+        "type": "float",
+        "default": 0.1,
+        "min": 0,
+        "max": 1
+    },
+    "width": {
+        "type": "float",
+        "default": 1,
+        "min": 0.25,
+        "max": 6
+    },
+    "color": {
+        "type": "color",
+        "default": [
+            0,
+            0,
+            0,
+            1
+        ]
+    },
+    "background": {
+        "type": "color",
+        "default": [
+            1,
+            1,
+            1,
+            1
+        ]
+    },
+    "invert": {
+        "type": "bool",
+        "default": false
+    }
+}

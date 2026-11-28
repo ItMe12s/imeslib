@@ -327,6 +327,13 @@ namespace imeslib::vfx {
 - [x] Built-in `resources/lens/`: vignette, chromatic, chromatic_spectral, lensdistort, grain, lightleak, retrofilm
 - [x] User-facing angles are degrees in every built-in
 - [ ] Check the LUT PNGs load as full RGBA8 at every texture quality in game
+- [x] Built-in `resources/stylize/`: pixelate, mosaic, ordered_dither (`bluenoise64.png`), ascii, crosshatch, toon, screentone, manga, sketch, watercolor, edges, outline, emboss, xdog, crt, scanlines, vhs, glitch, kaleidoscope, mirror, voronoiglass, shatter
+- [x] Built-in `resources/anime/`: focuslines, impactframe, starburst, magiccircle, chargeswirl, glints, smear
+- [x] `tools/check.ps1` rejects uniforms named like GLSL builtins or reserved words
+- [ ] Check outline gaps at large `width` and shatter at high `spread` in game
+- [x] Builtin `u_px`, this pass's pixels per 1080p screen pixel (screen height in pass pixels / 1080)
+- [x] Built-in pixel-size params mean pixels at 1080p and scale by `u_px`, AA widths and blur radius multipliers stay real pixels and texels
+- [ ] Check built-ins look the same size at 1080p, 4K, render scale 0.5 and on a Node target in game
 
 ## Render scale
 

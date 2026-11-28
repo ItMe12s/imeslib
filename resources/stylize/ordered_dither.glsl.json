@@ -1,0 +1,82 @@
+{
+    "noise": {
+        "type": "texture",
+        "default": {
+            "file": "imes.imeslib/bluenoise64.png"
+        },
+        "filter": "nearest"
+    },
+    "mode": {
+        "type": "int",
+        "default": 1,
+        "min": 0,
+        "max": 4
+    },
+    "levels": {
+        "type": "float",
+        "default": 4,
+        "min": 2,
+        "max": 16
+    },
+    "scale": {
+        "type": "float",
+        "default": 2,
+        "min": 1,
+        "max": 16
+    },
+    "count": {
+        "type": "int",
+        "default": 0,
+        "min": 0,
+        "max": 8
+    },
+    "spread": {
+        "type": "float",
+        "default": 0.3,
+        "min": 0,
+        "max": 1
+    },
+    "palette": {
+        "type": "floats",
+        "default": [
+            0.04,
+            0.04,
+            0.08,
+            1.0,
+            0.36,
+            0.18,
+            0.36,
+            1.0,
+            0.78,
+            0.2,
+            0.3,
+            1.0,
+            0.95,
+            0.6,
+            0.25,
+            1.0,
+            0.98,
+            0.92,
+            0.45,
+            1.0,
+            0.3,
+            0.7,
+            0.4,
+            1.0,
+            0.25,
+            0.5,
+            0.85,
+            1.0,
+            0.96,
+            0.96,
+            0.92,
+            1.0
+        ]
+    },
+    "amount": {
+        "type": "float",
+        "default": 1,
+        "min": 0,
+        "max": 1
+    }
+}

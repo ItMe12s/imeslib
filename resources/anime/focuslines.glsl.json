@@ -1,0 +1,47 @@
+{
+    "count": {
+        "type": "float",
+        "default": 90,
+        "min": 8,
+        "max": 300
+    },
+    "inner": {
+        "type": "float",
+        "default": 220,
+        "min": 0,
+        "max": 1500
+    },
+    "thickness": {
+        "type": "float",
+        "default": 0.4,
+        "min": 0.02,
+        "max": 1
+    },
+    "jitter": {
+        "type": "float",
+        "default": 0.5,
+        "min": 0,
+        "max": 1
+    },
+    "color": {
+        "type": "color",
+        "default": [
+            1,
+            1,
+            1,
+            1
+        ]
+    },
+    "fps": {
+        "type": "float",
+        "default": 12,
+        "min": 1,
+        "max": 60
+    },
+    "amount": {
+        "type": "float",
+        "default": 1,
+        "min": 0,
+        "max": 1
+    }
+}

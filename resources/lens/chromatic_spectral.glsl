@@ -11,7 +11,7 @@ vec4 effect(vec4 scene, vec2 uv) {
     float t = len / (0.5 * length(u_resolution));
     vec2 dir = vec2(cos(radians(angle)), sin(radians(angle)));
     if (direction == 0) dir = d / max(len, 0.0001);
-    vec2 off = dir * strength * pow(t, max(falloff, 0.0001)) * u_sceneTexel;
+    vec2 off = dir * strength * u_px * pow(t, max(falloff, 0.0001)) * u_sceneTexel;
     vec3 sum = vec3(0.0);
     vec3 wsum = vec3(0.0);
     float alpha = 0.0;

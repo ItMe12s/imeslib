@@ -1,0 +1,38 @@
+{
+    "jitter": {
+        "type": "float",
+        "default": 1,
+        "min": 0,
+        "max": 3
+    },
+    "bleed": {
+        "type": "float",
+        "default": 2,
+        "min": 0,
+        "max": 8
+    },
+    "tracking": {
+        "type": "float",
+        "default": 1,
+        "min": 0,
+        "max": 2
+    },
+    "noise": {
+        "type": "float",
+        "default": 0.5,
+        "min": 0,
+        "max": 2
+    },
+    "saturation": {
+        "type": "float",
+        "default": 0.9,
+        "min": 0,
+        "max": 2
+    },
+    "headswitch": {
+        "type": "float",
+        "default": 1,
+        "min": 0,
+        "max": 2
+    }
+}

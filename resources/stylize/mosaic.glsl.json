@@ -1,0 +1,29 @@
+{
+    "size": {
+        "type": "float",
+        "default": 16,
+        "min": 2,
+        "max": 128
+    },
+    "gap": {
+        "type": "float",
+        "default": 2,
+        "min": 0,
+        "max": 16
+    },
+    "gapcolor": {
+        "type": "color",
+        "default": [
+            0.04,
+            0.04,
+            0.05,
+            1
+        ]
+    },
+    "roundness": {
+        "type": "float",
+        "default": 0,
+        "min": 0,
+        "max": 1
+    }
+}

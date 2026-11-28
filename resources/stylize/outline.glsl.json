@@ -1,0 +1,23 @@
+{
+    "width": {
+        "type": "float",
+        "default": 2,
+        "min": 0.5,
+        "max": 16
+    },
+    "color": {
+        "type": "color",
+        "default": [
+            0,
+            0,
+            0,
+            1
+        ]
+    },
+    "softness": {
+        "type": "float",
+        "default": 0.25,
+        "min": 0,
+        "max": 1
+    }
+}

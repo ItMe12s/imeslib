@@ -1,0 +1,14 @@
+{
+    "mode": {
+        "type": "int",
+        "default": 0,
+        "min": 0,
+        "max": 4
+    },
+    "position": {
+        "type": "float",
+        "default": 0.5,
+        "min": 0,
+        "max": 1
+    }
+}
