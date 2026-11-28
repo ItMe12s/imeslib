@@ -1,0 +1,14 @@
+{
+    "rate": {
+        "type": "float",
+        "default": 6,
+        "min": 0.1,
+        "max": 60
+    },
+    "amount": {
+        "type": "float",
+        "default": 0.5,
+        "min": 0,
+        "max": 1
+    }
+}

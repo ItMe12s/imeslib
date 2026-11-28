@@ -1,0 +1,8 @@
+{
+    "threshold": {
+        "type": "float",
+        "default": 0.125,
+        "min": 0.03,
+        "max": 0.5
+    }
+}

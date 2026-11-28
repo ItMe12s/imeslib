@@ -1,0 +1,26 @@
+{
+    "strength": {
+        "type": "float",
+        "default": 20,
+        "min": -200,
+        "max": 200
+    },
+    "channels": {
+        "type": "vec2",
+        "default": [
+            0,
+            1
+        ],
+        "min": 0,
+        "max": 2
+    },
+    "speed": {
+        "type": "vec2",
+        "default": [
+            0,
+            0
+        ],
+        "min": -4,
+        "max": 4
+    }
+}

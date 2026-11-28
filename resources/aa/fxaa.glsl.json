@@ -1,0 +1,14 @@
+{
+    "threshold": {
+        "type": "float",
+        "default": 0.125,
+        "min": 0.03,
+        "max": 0.5
+    },
+    "subpixel": {
+        "type": "float",
+        "default": 0.5,
+        "min": 0,
+        "max": 1
+    }
+}

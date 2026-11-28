@@ -1,0 +1,44 @@
+{
+    "passes": [
+        {
+            "name": "h",
+            "shader": "gauss_pass",
+            "scale": 1,
+            "params": {
+                "direction": [
+                    1,
+                    0
+                ],
+                "radius": 2
+            }
+        },
+        {
+            "name": "v",
+            "shader": "gauss_pass",
+            "scale": 1,
+            "params": {
+                "direction": [
+                    0,
+                    1
+                ],
+                "radius": 2
+            }
+        },
+        {
+            "name": "mix",
+            "shader": "unsharp_mix"
+        }
+    ],
+    "aliases": {
+        "radius": [
+            "h.radius",
+            "v.radius"
+        ],
+        "amount": [
+            "mix.amount"
+        ],
+        "threshold": [
+            "mix.threshold"
+        ]
+    }
+}

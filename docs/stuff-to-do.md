@@ -334,6 +334,13 @@ namespace imeslib::vfx {
 - [x] Builtin `u_px`, this pass's pixels per 1080p screen pixel (screen height in pass pixels / 1080)
 - [x] Built-in pixel-size params mean pixels at 1080p and scale by `u_px`, AA widths and blur radius multipliers stay real pixels and texels
 - [ ] Check built-ins look the same size at 1080p, 4K, render scale 0.5 and on a Node target in game
+- [x] Built-in `resources/distort/`: shockwave, ripple, heathaze, swirl, pinch, wave, fisheye, displace, underwater, rainglass
+- [x] Built-in `resources/screen/`: shake (`trauma`), zoompunch (`progress`)
+- [x] Built-in `resources/transition/`: fade, wipe, dissolve, `progress` 0 and 1 exact, destination is texture `to` over `color`
+- [x] Built-in `resources/temporal/`: trails, afterimage, feedback, echo, datamosh, freeze, history decays to exactly 0
+- [x] Built-in `resources/sharpen/`: cas, unsharp graph, highpass
+- [x] Built-in `resources/aa/`: fxaa, fxaa_low, smaa and smaa_ultra graphs with `smaa_area.png` and `smaa_search.png`
+- [ ] Compare fxaa, cas and smaa against aa-mod in game, and smaa on a transparent target
 
 ## Render scale
 

@@ -1,0 +1,17 @@
+{
+    "passes": [
+        {
+            "name": "edges",
+            "shader": "smaa_edges_ultra"
+        },
+        {
+            "name": "weights",
+            "shader": "smaa_weights_ultra",
+            "filter": "nearest"
+        },
+        {
+            "name": "blend",
+            "shader": "smaa_blend"
+        }
+    ]
+}

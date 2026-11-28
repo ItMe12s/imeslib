@@ -1,0 +1,16 @@
+{
+    "area": {
+        "type": "texture",
+        "default": {
+            "file": "imes.imeslib/smaa_area.png"
+        },
+        "filter": "linear"
+    },
+    "search": {
+        "type": "texture",
+        "default": {
+            "file": "imes.imeslib/smaa_search.png"
+        },
+        "filter": "nearest"
+    }
+}

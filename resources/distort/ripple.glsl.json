@@ -1,0 +1,26 @@
+{
+    "frequency": {
+        "type": "float",
+        "default": 60,
+        "min": 0,
+        "max": 300
+    },
+    "speed": {
+        "type": "float",
+        "default": 8,
+        "min": -40,
+        "max": 40
+    },
+    "strength": {
+        "type": "float",
+        "default": 8,
+        "min": 0,
+        "max": 60
+    },
+    "decay": {
+        "type": "float",
+        "default": 1.5,
+        "min": 0,
+        "max": 10
+    }
+}

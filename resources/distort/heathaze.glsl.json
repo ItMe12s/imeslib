@@ -1,0 +1,32 @@
+{
+    "strength": {
+        "type": "float",
+        "default": 4,
+        "min": 0,
+        "max": 40
+    },
+    "scale": {
+        "type": "float",
+        "default": 12,
+        "min": 0.5,
+        "max": 80
+    },
+    "speed": {
+        "type": "float",
+        "default": 0.6,
+        "min": 0,
+        "max": 8
+    },
+    "mask": {
+        "type": "int",
+        "default": 0,
+        "min": 0,
+        "max": 2
+    },
+    "radius": {
+        "type": "float",
+        "default": 400,
+        "min": 1,
+        "max": 2000
+    }
+}
