@@ -1,0 +1,48 @@
+{
+    "passes": [
+        {
+            "name": "d0",
+            "shader": "dualkawase_down",
+            "scale": 0.5
+        },
+        {
+            "name": "d1",
+            "shader": "dualkawase_down",
+            "scale": 0.25
+        },
+        {
+            "name": "u0",
+            "shader": "dualkawase_up",
+            "scale": 0.5
+        },
+        {
+            "name": "mix",
+            "shader": "orton_mix",
+            "inputs": {
+                "u_blur": "u0"
+            }
+        }
+    ],
+    "aliases": {
+        "radius": [
+            "d0.radius",
+            "d1.radius",
+            "u0.radius"
+        ],
+        "amount": [
+            "mix.amount"
+        ],
+        "lift": [
+            "mix.lift"
+        ],
+        "highlights": [
+            "mix.highlights"
+        ],
+        "shadows": [
+            "mix.shadows"
+        ],
+        "saturation": [
+            "mix.saturation"
+        ]
+    }
+}

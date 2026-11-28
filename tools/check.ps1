@@ -8,4 +8,6 @@ $python = if ($env:OS -eq "Windows_NT") { "python" } else { "python3" }
 $status = $LASTEXITCODE
 & $python -I (Join-Path $PSScriptRoot "check_glsl.py")
 if ($LASTEXITCODE -ne 0) { $status = $LASTEXITCODE }
+& $python -I (Join-Path $PSScriptRoot "check_graphs.py")
+if ($LASTEXITCODE -ne 0) { $status = $LASTEXITCODE }
 exit $status

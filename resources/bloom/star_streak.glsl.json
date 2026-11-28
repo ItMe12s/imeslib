@@ -1,0 +1,32 @@
+{
+    "iteration": {
+        "type": "float",
+        "default": 0,
+        "min": 0,
+        "max": 3
+    },
+    "axis": {
+        "type": "float",
+        "default": 0,
+        "min": 0,
+        "max": 180
+    },
+    "angle": {
+        "type": "float",
+        "default": 0,
+        "min": -180,
+        "max": 180
+    },
+    "stride": {
+        "type": "float",
+        "default": 1,
+        "min": 0.25,
+        "max": 4
+    },
+    "attenuation": {
+        "type": "float",
+        "default": 0.95,
+        "min": 0.5,
+        "max": 0.99
+    }
+}

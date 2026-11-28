@@ -1,0 +1,60 @@
+{
+    "passes": [
+        {
+            "name": "pre",
+            "shader": "bloom_prefilter",
+            "scale": 0.5
+        },
+        {
+            "name": "down1",
+            "shader": "bloom_down",
+            "scale": 0.25
+        },
+        {
+            "name": "down2",
+            "shader": "bloom_down",
+            "scale": 0.125
+        },
+        {
+            "name": "up1",
+            "shader": "bloom_up",
+            "scale": 0.25,
+            "inputs": {
+                "u_down": "down1"
+            }
+        },
+        {
+            "name": "up0",
+            "shader": "bloom_up",
+            "scale": 0.5,
+            "inputs": {
+                "u_down": "pre"
+            }
+        },
+        {
+            "name": "mix",
+            "shader": "bloom_mix"
+        }
+    ],
+    "aliases": {
+        "threshold": [
+            "pre.threshold"
+        ],
+        "knee": [
+            "pre.knee"
+        ],
+        "radius": [
+            "up1.radius",
+            "up0.radius"
+        ],
+        "strength": [
+            "mix.strength"
+        ],
+        "tint": [
+            "mix.tint"
+        ],
+        "mode": [
+            "mix.mode"
+        ]
+    }
+}

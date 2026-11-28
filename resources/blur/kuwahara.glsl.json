@@ -1,0 +1,8 @@
+{
+    "spread": {
+        "type": "float",
+        "default": 1,
+        "min": 0.5,
+        "max": 4
+    }
+}

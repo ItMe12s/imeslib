@@ -316,6 +316,12 @@ namespace imeslib::vfx {
 - [x] `vfx::info(graph)` lists aliases
 - [x] Pass field `prev` makes `u_prev` read another pass's last frame, same scale
 - [ ] Tester "alias blur", "alias errors" and "prev pass" in game
+- [x] `tools/check.ps1` validates every `.fx.json` offline like `Graph.cpp` and `Sidecar.cpp`
+- [x] Built-in blurs in `resources/blur/`: gauss and box tiers, kawase and dualkawase tiers, zoomblur, motionblur, spinblur, bokeh tiers, kuwahara, median
+- [x] Built-in composites in `resources/blur/`: tiltshift, acrylic, glow, dropshadow, orton
+- [x] Built-in `resources/bloom/`: bloom tiers, lensflare, starglow tiers (4, 6 and 8 points)
+- [ ] Tester "Built-ins" page cycles every `imes.imeslib/` shader on Scene, Game and Hud in game
+- [ ] Check dropshadow `offset` sign and glow on Node and Hud in game
 
 ## Render scale
 

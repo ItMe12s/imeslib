@@ -1,0 +1,23 @@
+{
+    "color": {
+        "type": "color",
+        "default": [
+            1,
+            0.9,
+            0.6,
+            1
+        ]
+    },
+    "strength": {
+        "type": "float",
+        "default": 1.5,
+        "min": 0,
+        "max": 8
+    },
+    "spread": {
+        "type": "float",
+        "default": 1,
+        "min": 0.1,
+        "max": 8
+    }
+}

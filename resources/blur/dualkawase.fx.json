@@ -1,0 +1,44 @@
+{
+    "passes": [
+        {
+            "name": "d0",
+            "shader": "dualkawase_down",
+            "scale": 0.5
+        },
+        {
+            "name": "d1",
+            "shader": "dualkawase_down",
+            "scale": 0.25
+        },
+        {
+            "name": "d2",
+            "shader": "dualkawase_down",
+            "scale": 0.125
+        },
+        {
+            "name": "u0",
+            "shader": "dualkawase_up",
+            "scale": 0.25
+        },
+        {
+            "name": "u1",
+            "shader": "dualkawase_up",
+            "scale": 0.5
+        },
+        {
+            "name": "u2",
+            "shader": "dualkawase_up",
+            "scale": 1
+        }
+    ],
+    "aliases": {
+        "radius": [
+            "d0.radius",
+            "d1.radius",
+            "d2.radius",
+            "u0.radius",
+            "u1.radius",
+            "u2.radius"
+        ]
+    }
+}

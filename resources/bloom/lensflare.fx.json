@@ -1,0 +1,53 @@
+{
+    "passes": [
+        {
+            "name": "bright",
+            "shader": "bloom_prefilter",
+            "scale": 0.5,
+            "params": {
+                "threshold": 0.8,
+                "knee": 0.2
+            }
+        },
+        {
+            "name": "ghosts",
+            "shader": "flare_ghosts",
+            "scale": 0.25
+        },
+        {
+            "name": "blur",
+            "shader": "bloom_down",
+            "scale": 0.25
+        },
+        {
+            "name": "mix",
+            "shader": "flare_mix"
+        }
+    ],
+    "aliases": {
+        "threshold": [
+            "bright.threshold"
+        ],
+        "knee": [
+            "bright.knee"
+        ],
+        "dispersal": [
+            "ghosts.dispersal"
+        ],
+        "halo": [
+            "ghosts.halo"
+        ],
+        "distortion": [
+            "ghosts.distortion"
+        ],
+        "strength": [
+            "mix.strength"
+        ],
+        "lens": [
+            "mix.lens"
+        ],
+        "tint": [
+            "mix.tint"
+        ]
+    }
+}

@@ -1,0 +1,23 @@
+{
+    "strength": {
+        "type": "float",
+        "default": 0.7,
+        "min": 0,
+        "max": 4
+    },
+    "tint": {
+        "type": "color",
+        "default": [
+            1,
+            1,
+            1,
+            1
+        ]
+    },
+    "mode": {
+        "type": "int",
+        "default": 0,
+        "min": 0,
+        "max": 1
+    }
+}

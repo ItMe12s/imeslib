@@ -1,0 +1,97 @@
+{
+    "passes": [
+        {
+            "name": "bright",
+            "shader": "bloom_prefilter",
+            "scale": 0.5,
+            "params": {
+                "threshold": 0.8,
+                "knee": 0.2
+            }
+        },
+        {
+            "name": "a0_i0",
+            "shader": "star_streak",
+            "scale": 0.25,
+            "params": {
+                "iteration": 0,
+                "axis": 0.0
+            },
+            "inputs": {
+                "u_start": "bright"
+            }
+        },
+        {
+            "name": "a0_i1",
+            "shader": "star_streak",
+            "scale": 0.25,
+            "params": {
+                "iteration": 1,
+                "axis": 0.0
+            }
+        },
+        {
+            "name": "a1_i0",
+            "shader": "star_streak",
+            "scale": 0.25,
+            "params": {
+                "iteration": 0,
+                "axis": 90.0
+            },
+            "inputs": {
+                "u_start": "bright"
+            }
+        },
+        {
+            "name": "a1_i1",
+            "shader": "star_streak",
+            "scale": 0.25,
+            "params": {
+                "iteration": 1,
+                "axis": 90.0
+            }
+        },
+        {
+            "name": "mix",
+            "shader": "star_mix",
+            "params": {
+                "axes": 2
+            },
+            "inputs": {
+                "u_s0": "a0_i1"
+            }
+        }
+    ],
+    "aliases": {
+        "threshold": [
+            "bright.threshold"
+        ],
+        "knee": [
+            "bright.knee"
+        ],
+        "angle": [
+            "a0_i0.angle",
+            "a0_i1.angle",
+            "a1_i0.angle",
+            "a1_i1.angle"
+        ],
+        "step": [
+            "a0_i0.stride",
+            "a0_i1.stride",
+            "a1_i0.stride",
+            "a1_i1.stride"
+        ],
+        "attenuation": [
+            "a0_i0.attenuation",
+            "a0_i1.attenuation",
+            "a1_i0.attenuation",
+            "a1_i1.attenuation"
+        ],
+        "strength": [
+            "mix.strength"
+        ],
+        "tint": [
+            "mix.tint"
+        ]
+    }
+}

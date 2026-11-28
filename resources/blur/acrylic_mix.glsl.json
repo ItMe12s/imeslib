@@ -1,0 +1,29 @@
+{
+    "tint": {
+        "type": "color",
+        "default": [
+            1,
+            1,
+            1,
+            0.15
+        ]
+    },
+    "noise": {
+        "type": "float",
+        "default": 0.02,
+        "min": 0,
+        "max": 0.2
+    },
+    "saturation": {
+        "type": "float",
+        "default": 1.2,
+        "min": 0,
+        "max": 3
+    },
+    "brightness": {
+        "type": "float",
+        "default": 1,
+        "min": 0,
+        "max": 2
+    }
+}
