@@ -12,7 +12,8 @@ vec4 effect(vec4 scene, vec2 uv) {
     float v;
     if (mode == 0) {
         v = smoothstep(radius, radius + max(softness, 0.0001), d);
-    } else {
+    }
+    else {
         float x = d * 0.5 / max(radius * (0.5 + softness), 0.01);
         float k = 1.0 + x * x;
         v = 1.0 - 1.0 / (k * k);

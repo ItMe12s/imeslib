@@ -11,8 +11,8 @@ vec3 agxCurve(vec3 c) {
     vec3 x = clamp((log2(max(c, vec3(0.000001))) + 12.47393) / 16.5, 0.0, 1.0);
     vec3 x2 = x * x;
     vec3 x4 = x2 * x2;
-    return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2
-        + 0.1191 * x - 0.00232;
+    return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 +
+        0.1191 * x - 0.00232;
 }
 
 vec4 effect(vec4 scene, vec2 uv) {
