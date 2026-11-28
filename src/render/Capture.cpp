@@ -349,10 +349,9 @@ namespace imeslib {
         Capture& state, std::vector<Pass> const& chain, Backdrop backdrop, std::optional<Rect> area,
         geode::FunctionRef<void()> visit, bool keep, float scale
     ) {
-        if (reloading) return visit();
+        if (reloading || state.capturing) return visit();
         keep = keep && copyReady();
         if (scale != 1.f && !copyReady()) scale = 1.f;
-        if (state.capturing) return visit();
         if (chain.empty() && !keep && scale == 1.f) {
             if (!state.pool.empty() || !state.kept.empty())
                 trimPool(state, CCDirector::get()->getTotalFrames());

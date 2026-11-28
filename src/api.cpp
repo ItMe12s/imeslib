@@ -44,10 +44,10 @@ namespace imeslib {
         return slot && param.index > 0 && param.index <= slot->params.size() ? slot : nullptr;
     }
 
-    static std::vector<uint32_t> aliasTargets(Slot const& slot, uint32_t index) {
-        std::vector<uint32_t> targets;
+    static std::vector<uint32_t> targetsOf(Slot const& slot, uint32_t index) {
         auto alias = slot.aliases.find(slot.params[index - 1].first);
-        if (alias == slot.aliases.end()) return targets;
+        if (alias == slot.aliases.end()) return {index};
+        std::vector<uint32_t> targets;
         for (auto const& key : alias->second) {
             auto found = std::ranges::find(slot.params, key, &vfx::Params::value_type::first);
             targets.push_back(static_cast<uint32_t>(found - slot.params.begin() + 1));
@@ -127,26 +127,25 @@ namespace imeslib {
 
     // Slots
     static Result<vfx::Fx> makeSlot(
-        Mod* caller, std::vector<PassInfo> passes, std::string graphName, vfx::ParamInfos infos,
-        std::map<std::string, std::vector<std::string>> aliases, vfx::Params params
+        Mod* caller, Expanded graph, std::string graphName, vfx::Params params
     ) {
         vfx::Params defaults;
-        for (auto& info : infos)
+        for (auto& info : graph.infos)
             defaults.emplace_back(std::move(info.name), std::move(info.value));
         std::optional<MaterialProgram> material;
-        if (passes[0].program->material) {
-            GEODE_UNWRAP_INTO(material, takeMaterial(passes[0].shader));
+        if (graph.passes[0].program->material) {
+            GEODE_UNWRAP_INTO(material, takeMaterial(graph.passes[0].shader));
         }
 
         static uint64_t counter = 0;
         auto slot = std::ranges::find(slots, false, &Slot::alive);
         if (slot == slots.end()) slot = slots.emplace(slots.end());
         *slot = {
-            .passes = std::move(passes),
+            .passes = std::move(graph.passes),
             .graph = std::move(graphName),
             .owner = caller,
             .params = std::move(defaults),
-            .aliases = std::move(aliases),
+            .aliases = std::move(graph.aliases),
             .gen = slot->gen,
             .alive = true,
             .created = ++counter,
@@ -226,21 +225,12 @@ Result<imeslib::vfx::Fx> imeslib::vfx::detail::create(Mod* caller, std::string s
     if (reloading) return Err("GL context is reloading");
     if (isGraph(shader)) {
         GEODE_UNWRAP_INTO(auto graph, expandGraph(shader, registry.at(shader).file));
-        return imeslib::makeSlot(
-            caller,
-            std::move(graph.passes),
-            shader,
-            std::move(graph.infos),
-            std::move(graph.aliases),
-            std::move(params)
-        );
+        return imeslib::makeSlot(caller, std::move(graph), shader, std::move(params));
     }
     GEODE_UNWRAP_INTO(auto program, compiled(shader));
     return imeslib::makeSlot(
         caller,
-        {PassInfo{.shader = std::move(shader), .program = program, .name = "0"}},
-        {},
-        program->defaults,
+        {{PassInfo{.shader = std::move(shader), .program = program, .name = "0"}}, program->defaults},
         {},
         std::move(params)
     );
@@ -251,9 +241,7 @@ Result<imeslib::vfx::Fx> imeslib::vfx::detail::createGraph(
 ) {
     if (reloading) return Err("GL context is reloading");
     GEODE_UNWRAP_INTO(auto graph, expandPasses(passes, caller->getID()));
-    return imeslib::makeSlot(
-        caller, std::move(graph.passes), {}, std::move(graph.infos), {}, std::move(params)
-    );
+    return imeslib::makeSlot(caller, std::move(graph), {}, std::move(params));
 }
 
 Result<imeslib::vfx::Fx> imeslib::vfx::detail::play(
@@ -393,18 +381,12 @@ imeslib::vfx::Param imeslib::vfx::detail::param(Fx fx, std::string key) {
         slot->params.emplace_back(std::move(key), Value{});
         return {fx, static_cast<uint32_t>(slot->params.size())};
     }
-    auto target = imeslib::paramTarget(*slot, key);
-    if (!target) {
+    auto uniform = imeslib::uniformOf(*slot, key);
+    if (!uniform) {
         imeslib::warnOnce(*slot, "unknown uniform", key);
         return {};
     }
-    auto const& uniforms = slot->passes[target->first].program->uniforms;
-    auto uniform = uniforms.find(target->second);
-    if (uniform == uniforms.end()) {
-        imeslib::warnOnce(*slot, "unknown uniform", key);
-        return {};
-    }
-    auto value = imeslib::defaultValue(uniform->second);
+    auto value = imeslib::defaultValue(*uniform);
     if (!value) {
         imeslib::warnOnce(*slot, "unsupported uniform", key);
         return {};
@@ -416,15 +398,13 @@ imeslib::vfx::Param imeslib::vfx::detail::param(Fx fx, std::string key) {
 void imeslib::vfx::detail::setParam(Param param, Value value) {
     auto slot = paramSlot(param, "setParam");
     if (!slot) return;
-    if (auto targets = imeslib::aliasTargets(*slot, param.index); !targets.empty()) {
-        for (auto target : targets)
-            setParam({param.fx, target}, value);
-        return;
+    auto texture = false;
+    for (auto target : imeslib::targetsOf(*slot, param.index)) {
+        slot->tweens.erase(target);
+        auto& current = slot->params[target - 1].second;
+        texture |= std::holds_alternative<Texture>(current) || std::holds_alternative<Texture>(value);
+        current = value;
     }
-    slot->tweens.erase(param.index);
-    auto& current = slot->params[param.index - 1].second;
-    auto texture = std::holds_alternative<Texture>(current) || std::holds_alternative<Texture>(value);
-    current = std::move(value);
     if (texture) imeslib::resolveTextures(*slot);
     uploadMaterial(*slot);
 }
@@ -432,16 +412,13 @@ void imeslib::vfx::detail::setParam(Param param, Value value) {
 imeslib::vfx::Value imeslib::vfx::detail::getParam(Param param) {
     auto slot = paramSlot(param, "getParam");
     if (!slot) return {};
-    auto targets = imeslib::aliasTargets(*slot, param.index);
-    return slot->params[(targets.empty() ? param.index : targets[0]) - 1].second;
+    return slot->params[imeslib::targetsOf(*slot, param.index).front() - 1].second;
 }
 
 void imeslib::vfx::detail::tween(Param param, Value to, TweenInfo info) {
     auto slot = paramSlot(param, "tween");
     if (!slot) return;
-    auto targets = imeslib::aliasTargets(*slot, param.index);
-    if (targets.empty()) targets.push_back(param.index);
-    for (auto target : targets)
+    for (auto target : imeslib::targetsOf(*slot, param.index))
         imeslib::startTween(*slot, target, to, info);
 }
 
@@ -449,14 +426,7 @@ void imeslib::vfx::detail::set(Fx fx, Params params) {
     auto slot = findOrWarn(fx, "set");
     if (!slot) return;
     auto texture = false;
-    for (auto& [key, value] : params) {
-        if (auto alias = slot->aliases.find(key); alias != slot->aliases.end()) {
-            Params targets;
-            for (auto const& target : alias->second)
-                targets.emplace_back(target, value);
-            set(fx, std::move(targets));
-            continue;
-        }
+    auto assign = [&](std::string key, Value value) {
         texture |= std::holds_alternative<Texture>(value);
         auto existing = std::ranges::find(slot->params, key, &vfx::Params::value_type::first);
         if (existing != slot->params.end()) {
@@ -465,6 +435,14 @@ void imeslib::vfx::detail::set(Fx fx, Params params) {
             existing->second = std::move(value);
         }
         else slot->params.emplace_back(std::move(key), std::move(value));
+    };
+    for (auto& [key, value] : params) {
+        auto alias = slot->aliases.find(key);
+        if (alias == slot->aliases.end()) assign(std::move(key), std::move(value));
+        else {
+            for (auto const& target : alias->second)
+                assign(target, value);
+        }
     }
     if (texture) imeslib::resolveTextures(*slot);
     uploadMaterial(*slot);

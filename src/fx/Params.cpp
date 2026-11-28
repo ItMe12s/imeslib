@@ -105,7 +105,7 @@ namespace imeslib {
         return filter;
     }
 
-    static Uniform const* uniformOf(Slot const& slot, std::string_view key) {
+    Uniform const* uniformOf(Slot const& slot, std::string_view key) {
         auto target = paramTarget(slot, key);
         if (!target) return nullptr;
         auto const& uniforms = slot.passes[target->first].program->uniforms;

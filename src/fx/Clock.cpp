@@ -47,12 +47,6 @@ namespace imeslib {
         slot.zoom = std::abs(game->m_objectLayer->getScaleY());
     }
 
-    static void updateAnchors() {
-        for (auto& slot : slots) {
-            if (slot.alive) updateAnchor(slot);
-        }
-    }
-
     // Reaping
     static void reapTargets() {
         auto layer = GJBaseGameLayer::get();
@@ -81,13 +75,13 @@ namespace imeslib {
     // Clock
     static void tick() {
         reapTargets();
-        updateAnchors();
         auto delta = std::min(CCDirector::get()->getDeltaTime(), maxDelta);
         auto game = std::min(gameDelta, maxDelta);
         gameDelta = 0.f;
         std::vector<vfx::Fx> expired;
         for (auto& slot : slots) {
             if (!slot.alive) continue;
+            updateAnchor(slot);
             auto frozen = slot.paused || slot.suppressed;
             auto step = frozen ? 0.f : inGame(slot) ? game : delta;
             slot.delta = step;

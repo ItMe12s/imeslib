@@ -8,6 +8,7 @@
 #include <Geode/Geode.hpp>
 #include <algorithm>
 #include <map>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -135,8 +136,6 @@ namespace imeslib {
             GEODE_UNWRAP_INTO(auto program, compiled(shader));
             for (auto const& item : json["params"]) {
                 auto key = item.getKey().value_or("");
-                if (std::ranges::contains(pass.inputs, key, &std::pair<std::string, std::string>::first))
-                    return Err("{}: is a graph input", key);
                 auto uniform = program->uniforms.find(key);
                 if (uniform == program->uniforms.end())
                     return Err("{}: not an active uniform", key);
@@ -162,15 +161,14 @@ namespace imeslib {
             if (!item.isArray() || item.size() == 0)
                 return Err("alias {}: not a non-empty array", name);
             std::vector<std::string> targets;
+            std::optional<size_t> type;
             for (auto const& target : item) {
                 auto key = target.asString().unwrapOr("");
                 auto info = std::ranges::find(graph.infos, key, &vfx::ParamInfo::name);
                 if (info == graph.infos.end()) return Err("alias {}: {} is not a param", name, key);
-                auto first = std::ranges::find(
-                    graph.infos, targets.empty() ? key : targets[0], &vfx::ParamInfo::name
-                );
-                if (info->value.index() != first->value.index())
+                if (type && info->value.index() != *type)
                     return Err("alias {}: {} has a different type", name, key);
+                type = info->value.index();
                 targets.push_back(std::move(key));
             }
             graph.aliases.emplace(name, std::move(targets));
