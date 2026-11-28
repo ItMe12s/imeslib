@@ -15,6 +15,7 @@ namespace imeslib {
         GLenum type = 0;
         GLint size = 0;
         GLint rect = -1;
+        GLenum filter = 0;
     };
 
     struct Builtins {
@@ -31,6 +32,8 @@ namespace imeslib {
         GLint anchor = -1;
         GLint zoom = -1;
         GLint blend = -1;
+        GLint uvRect = -1;
+        GLint quad = -1;
     };
 
     struct Program {

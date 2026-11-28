@@ -134,6 +134,8 @@ namespace imeslib {
         uniform float u_time;
         uniform float u_delta;
         uniform float u_intensity;
+        uniform vec4 u_uvRect;
+        uniform vec4 u_quad;
         varying vec2 v_uv;
         varying vec4 v_color;
         varying vec2 v_local;
@@ -162,6 +164,8 @@ namespace imeslib {
         {"u_anchor", &Builtins::anchor},
         {"u_zoom", &Builtins::zoom},
         {"u_blend", &Builtins::blend},
+        {"u_uvRect", &Builtins::uvRect},
+        {"u_quad", &Builtins::quad},
     });
 
     static bool isBuiltin(std::string_view name) {

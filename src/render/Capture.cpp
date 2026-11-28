@@ -75,6 +75,7 @@ namespace imeslib {
                     .first = start,
                     .scale = slot->passes[step].scale,
                     .filter = slot->passes[step].filter,
+                    .prev = slot->passes[step].prev,
                 });
             }
         }
@@ -154,7 +155,7 @@ namespace imeslib {
     ) {
         std::set<PrevKey> used;
         for (auto const& pass : chain) {
-            auto key = PrevKey{pass.index, pass.step};
+            auto key = PrevKey{pass.index, pass.prev};
             if (pass.program->builtins.prev == -1 || !pass.live() || !used.insert(key).second)
                 continue;
             auto size = passSize(pass, w, h);
@@ -251,15 +252,15 @@ namespace imeslib {
         return {rect, w, h, screen, internal, iw, ih, sx, sy, view};
     }
 
-    static Prev* prevOf(Capture& state, Pass const& pass) {
-        auto entry = state.prevs.find({pass.index, pass.step});
+    static Prev* prevOf(Capture& state, Pass const& pass, size_t step) {
+        auto entry = state.prevs.find({pass.index, step});
         if (entry == state.prevs.end()) return nullptr;
         auto& targets = entry->second.targets;
         return targets[0].texture() && targets[1].texture() ? &entry->second : nullptr;
     }
 
-    static Out prevOut(Capture& state, Pass const& pass, unsigned frame) {
-        auto prev = prevOf(state, pass);
+    static Out prevOut(Capture& state, Pass const& pass, size_t step, unsigned frame) {
+        auto prev = prevOf(state, pass, step);
         return prev ? Out{&prev->targets[frame % 2], nullptr, pass.filter} : Out{};
     }
 
@@ -433,6 +434,10 @@ namespace imeslib {
             return index > 0 ? outs[index - 1] : base;
         };
 
+        auto readPrev = [&](Pass const& pass) {
+            return pass.program->builtins.prev == -1 ? Out{} :
+                                                       prevOut(state, pass, pass.prev, now + 1);
+        };
         auto wanted = wantedOutputs(state);
         auto isKept = [&](Pass const& pass) {
             return pass.last && pass.live() && wanted.contains(pass.index);
@@ -443,7 +448,7 @@ namespace imeslib {
         for (size_t i = 0; i < tail; i++) {
             auto const& pass = chain[i];
             auto size = passSize(pass, iw, ih);
-            auto dest = prevOut(state, pass, now);
+            auto dest = prevOut(state, pass, pass.step, now);
             if (!dest.target && isKept(pass)) dest = keptDest(state, pass, size);
             if (!dest.target) {
                 auto pooled = pickPooled(state, size, now);
@@ -455,15 +460,7 @@ namespace imeslib {
             }
             dest.target->bind();
             drawPass(
-                pass,
-                outs,
-                before(i),
-                before(pass.first),
-                prevOut(state, pass, now + 1),
-                size[0],
-                size[1],
-                transparent,
-                screen
+                pass, outs, before(i), before(pass.first), readPrev(pass), size[0], size[1], transparent, screen
             );
             if (isKept(pass) && !dest.pooled) recordKept(state, pass, dest, now);
             outs[i] = dest;
@@ -474,18 +471,10 @@ namespace imeslib {
         auto const& last = chain[tail];
         auto drawLast = [&](GLsizei lastW, GLsizei lastH) {
             drawPass(
-                last,
-                outs,
-                before(tail),
-                before(last.first),
-                prevOut(state, last, now + 1),
-                lastW,
-                lastH,
-                transparent,
-                screen
+                last, outs, before(tail), before(last.first), readPrev(last), lastW, lastH, transparent, screen
             );
         };
-        auto dest = prevOut(state, last, now);
+        auto dest = prevOut(state, last, last.step, now);
         if (!dest.target && isKept(last) && copyReady()) dest = keptDest(state, last, {iw, ih});
         if (dest.target) {
             dest.target->bind();

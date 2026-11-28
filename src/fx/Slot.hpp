@@ -19,6 +19,7 @@ namespace imeslib {
         std::array<float, 4> rect = {};
         std::optional<vfx::GameView> view;
         std::optional<vfx::FxOutput> output;
+        std::array<GLint, 2> base = {};
     };
 
     struct Tween {
@@ -39,6 +40,7 @@ namespace imeslib {
         std::string graph;
         geode::Mod* owner = nullptr;
         vfx::Params params;
+        std::map<std::string, std::vector<std::string>> aliases;
         std::vector<vfx::Target> targets;
         geode::WeakRef<GameObject> anchor;
         cocos2d::CCPoint anchorUv = {0.5f, 0.5f};

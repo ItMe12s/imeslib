@@ -3,6 +3,7 @@
 #include "shader/Program.hpp"
 #include "vfx.hpp"
 
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -16,11 +17,13 @@ namespace imeslib {
         float scale = 1.f;
         std::vector<std::pair<std::string, size_t>> inputs;
         GLenum filter = GL_LINEAR;
+        size_t prev = 0;
     };
 
     struct Expanded {
         std::vector<PassInfo> passes;
         vfx::ParamInfos infos;
+        std::map<std::string, std::vector<std::string>> aliases;
     };
 
     void clearGraphCache();

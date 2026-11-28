@@ -31,3 +31,27 @@ vec3 hsv2rgb(vec3 c) {
 vec3 palette(float t, vec3 a, vec3 b, vec3 c, vec3 d) {
     return a + b * cos(6.28318530718 * (c * t + d));
 }
+
+vec3 lut3d(sampler2D lut, vec3 c, float size) {
+    c = clamp(c, 0.0, 1.0) * (size - 1.0);
+    float slice = floor(c.b);
+    float next = min(slice + 1.0, size - 1.0);
+    vec2 inv = vec2(1.0 / (size * size), 1.0 / size);
+    vec3 a = texture2D(lut, vec2(slice * size + c.r + 0.5, c.g + 0.5) * inv).rgb;
+    vec3 b = texture2D(lut, vec2(next * size + c.r + 0.5, c.g + 0.5) * inv).rgb;
+    return mix(a, b, c.b - slice);
+}
+
+float softKnee(vec3 c, float threshold, float knee) {
+    float l = max(max(c.r, c.g), c.b);
+    float s = clamp(l - threshold + knee, 0.0, 2.0 * knee);
+    s = s * s / (4.0 * knee + 0.0001);
+    return max(s, l - threshold) / max(l, 0.0001);
+}
+
+vec3 hueRotate(vec3 c, float angle) {
+    float s = sin(angle);
+    float k = cos(angle);
+    vec3 axis = vec3(0.57735026919);
+    return c * k + cross(axis, c) * s + axis * dot(axis, c) * (1.0 - k);
+}

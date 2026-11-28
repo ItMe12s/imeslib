@@ -101,6 +101,7 @@ namespace imeslib {
         glUniform1f(builtins.zoom, slot.zoom);
         bindOut(0, source);
         drawQuad();
+        restoreFilters();
     }
 
     // Resolve

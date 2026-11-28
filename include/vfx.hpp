@@ -76,6 +76,7 @@ namespace imeslib::vfx {
         std::vector<std::pair<std::string, std::string>> inputs;
         Params params;
         bool nearest = false;
+        std::string prev;
     };
 
     struct ParamInfo {

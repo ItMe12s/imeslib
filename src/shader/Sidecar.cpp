@@ -89,10 +89,10 @@ namespace imeslib {
 
     // Defaults
     static Result<vfx::ParamInfo> readEntry(
-        std::string const& name, matjson::Value const& entry, Program const& program
+        std::string const& name, matjson::Value const& entry, Program& program
     ) {
         if (!entry.isObject()) return Err("entry is not an object");
-        GEODE_UNWRAP(checkFields(entry, {"type", "default", "min", "max"}));
+        GEODE_UNWRAP(checkFields(entry, {"type", "default", "min", "max", "filter"}));
         if (!entry.contains("type")) return Err("missing type");
         if (!entry.contains("default")) return Err("missing default");
         if (!entry["type"].isString()) return Err("type is not a string");
@@ -101,6 +101,12 @@ namespace imeslib {
         auto uniform = program.uniforms.find(name);
         if (uniform == program.uniforms.end()) return Err("not an active uniform");
         if (!fits(uniform->second, value)) return Err("type {} does not match the uniform", type);
+        if (entry.contains("filter")) {
+            if (type != "texture") return Err("filter on a {}", type);
+            auto filter = entry["filter"].asString().unwrapOr("");
+            if (filter != "nearest" && filter != "linear") return Err("unknown filter {}", filter);
+            uniform->second.filter = filter == "nearest" ? GL_NEAREST : GL_LINEAR;
+        }
         vfx::ParamInfo info{name, std::move(value)};
         for (auto [field, bound] : {std::pair{"min", &info.min}, std::pair{"max", &info.max}}) {
             if (!entry.contains(field)) continue;
@@ -112,7 +118,7 @@ namespace imeslib {
         return Ok(std::move(info));
     }
 
-    Result<vfx::ParamInfos> readDefaults(std::string const& path, Program const& program) {
+    Result<vfx::ParamInfos> readDefaults(std::string const& path, Program& program) {
         GEODE_UNWRAP_INTO(auto json, readJsonFile(path));
         if (!json.isObject()) return Err("{}: root is not an object", path);
         vfx::ParamInfos infos;

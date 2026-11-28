@@ -93,6 +93,7 @@ namespace imeslib {
         size_t first;
         float scale;
         GLenum filter;
+        size_t prev;
 
         Slot const& slot() const {
             return slots[index];

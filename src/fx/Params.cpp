@@ -82,6 +82,43 @@ namespace imeslib {
         return true;
     }
 
+    // Filters
+    struct Filtered {
+        GLint unit;
+        std::array<GLint, 2> base;
+    };
+
+    static std::vector<Filtered> filtered;
+
+    static void setFilter(GLint unit, std::array<GLint, 2> const& filter) {
+        glActiveTexture(GL_TEXTURE0 + unit);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter[0]);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter[1]);
+        glActiveTexture(GL_TEXTURE0);
+    }
+
+    static std::array<GLint, 2> queryFilter(GLuint texture) {
+        std::array<GLint, 2> filter = {};
+        ccGLBindTexture2DN(0, texture);
+        glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, &filter[0]);
+        glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, &filter[1]);
+        return filter;
+    }
+
+    static Uniform const* uniformOf(Slot const& slot, std::string_view key) {
+        auto target = paramTarget(slot, key);
+        if (!target) return nullptr;
+        auto const& uniforms = slot.passes[target->first].program->uniforms;
+        auto uniform = uniforms.find(target->second);
+        return uniform == uniforms.end() ? nullptr : &uniform->second;
+    }
+
+    void restoreFilters() {
+        for (auto const& [unit, base] : filtered)
+            setFilter(unit, base);
+        filtered.clear();
+    }
+
     // Textures
     void resolveTextures(Slot& slot) {
         slot.textures.clear();
@@ -126,7 +163,9 @@ namespace imeslib {
             if (!texture) continue;
             if (!std::holds_alternative<vfx::Frame>(*spec))
                 rect = {0.f, texture->getMaxT(), texture->getMaxS(), -texture->getMaxT()};
-            slot.textures[key] = {texture, rect};
+            auto& sampler = slot.textures[key] = {texture, rect};
+            auto uniform = uniformOf(slot, key);
+            if (uniform && uniform->filter) sampler.base = queryFilter(texture->getName());
         }
         refreshCapture();
     }
@@ -167,6 +206,21 @@ namespace imeslib {
             return;
         }
         ccGLBindTexture2DN(unit, texture);
+        if (u.filter) {
+            auto const& cocos = sampler->second.texture;
+            if (!cocos) warnOnce(slot, "filter needs a cocos texture on", key);
+            else {
+                auto mipmaps = cocos->hasMipmaps();
+                GLint min = u.filter == GL_NEAREST ?
+                    (mipmaps ? GL_NEAREST_MIPMAP_NEAREST : GL_NEAREST) :
+                    (mipmaps ? GL_LINEAR_MIPMAP_NEAREST : GL_LINEAR);
+                std::array<GLint, 2> wanted = {min, static_cast<GLint>(u.filter)};
+                if (sampler->second.base[0] && wanted != sampler->second.base) {
+                    setFilter(unit, wanted);
+                    filtered.push_back({unit, sampler->second.base});
+                }
+            }
+        }
         glUniform1i(u.location, unit);
         unit++;
         glUniform4fv(u.rect, 1, sampler->second.rect.data());
@@ -178,6 +232,7 @@ namespace imeslib {
         static std::vector<std::tuple<std::string_view, std::string const*, vfx::Value const*>> own;
         own.clear();
         for (auto const& [key, value] : slot.params) {
+            if (slot.aliases.contains(key)) continue;
             auto target = paramTarget(slot, key);
             if (!target) warnOnce(slot, "unknown uniform", key);
             else if (target->first != step) continue;

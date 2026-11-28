@@ -105,6 +105,10 @@ namespace imeslib::vfx {
 - [x] `#include "file.glsl"` with `#line` remap
 - [x] Stdlib `hash`, `noise`, `sdf`, `color`, `easing`, `bits`
 - [x] Stdlib is ES 1.00 safe
+- [x] Stdlib `dither`, `shape`, `pattern`, `particle`, `fbm`, more `sdf` and `color`
+- [ ] `tools/check.ps1` compiles every shader as ES 100 and 110 with glslangValidator
+- [x] Sidecar texture `filter` (`nearest`, `linear`), the shared texture is restored after the pass
+- [ ] Tester "texture filter nearest" in game
 - [x] Noise from stegu webgl-noise (MIT)
 - [x] Sdf and cosine palette written from scratch (IQ has no license)
 - [x] MIT header in `noise.glsl`
@@ -262,6 +266,9 @@ namespace imeslib::vfx {
 - [x] `vec2[]` and `vec3[]` from `std::vector<float>`
 - [x] Context loss resets programs in place
 - [x] Tester material fullscreen toggle
+- [x] Builtins `u_uvRect` (frame rect in texture uv) and `u_quad` (drawn quad in node space)
+- [x] Both come from the fx's first sprite target, one fx per atlas sprite
+- [ ] Tester "material uv rect" in game
 
 ## Pass graphs
 
@@ -304,6 +311,11 @@ namespace imeslib::vfx {
 - [x] C++ graphs via vfx::Pass, same validator as .fx.json
 - [x] Steps removed, multi-pass is a graph
 - [x] Tester c++ bloom matches the bloom graph
+- [x] Top-level `aliases` map one key to several `<pass>.<key>` params of one type
+- [x] Setting an alias sets every target, reading returns the first
+- [x] `vfx::info(graph)` lists aliases
+- [x] Pass field `prev` makes `u_prev` read another pass's last frame, same scale
+- [ ] Tester "alias blur", "alias errors" and "prev pass" in game
 
 ## Render scale
 

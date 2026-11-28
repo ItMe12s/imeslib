@@ -6,6 +6,7 @@
 
 #include <Geode/Geode.hpp>
 #include <algorithm>
+#include <array>
 #include <map>
 #include <utility>
 #include <vector>
@@ -132,6 +133,32 @@ namespace imeslib {
         glUniform1f(builtins.time, slot.time);
         glUniform1f(builtins.delta, slot.delta);
         glUniform1f(builtins.intensity, slot.suppressed ? 0.f : slot.fade);
+        std::array<float, 4> uvRect = {0.f, 0.f, 1.f, 1.f};
+        auto quad = uvRect;
+        for (auto const& target : slot.targets) {
+            auto material = std::get_if<vfx::Material>(&target);
+            if (!material) continue;
+            auto node = material->node.lock();
+            auto sprite = typeinfo_cast<CCSprite*>(node.data());
+            if (!sprite) continue;
+            auto q = sprite->getQuad();
+            uvRect = {
+                q.bl.texCoords.u,
+                q.bl.texCoords.v,
+                q.tr.texCoords.u - q.bl.texCoords.u,
+                q.tr.texCoords.v - q.bl.texCoords.v,
+            };
+            quad = {
+                q.bl.vertices.x,
+                q.bl.vertices.y,
+                q.tr.vertices.x - q.bl.vertices.x,
+                q.tr.vertices.y - q.bl.vertices.y,
+            };
+            if (sprite->isTextureRectRotated()) warnOnce(slot, "rotated frame", "u_uvRect");
+            break;
+        }
+        glUniform4fv(builtins.uvRect, 1, uvRect.data());
+        glUniform4fv(builtins.quad, 1, quad.data());
     }
 
     // Context loss

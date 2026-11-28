@@ -54,7 +54,7 @@ namespace imeslib {
     static Result<> readPass(
         vfx::Pass const& pass, size_t index, size_t count, std::string const& mod, Expanded& out
     ) {
-        PassInfo info{.name = std::to_string(index)};
+        PassInfo info{.name = std::to_string(index), .prev = index};
         if (!pass.name.empty()) {
             if (pass.name.contains('.')) return Err("bad name");
             info.name = pass.name;
@@ -83,10 +83,23 @@ namespace imeslib {
         return Ok();
     }
 
+    static Result<> readPrev(vfx::Pass const& pass, std::vector<PassInfo>& all, size_t index) {
+        if (pass.prev.empty()) return Ok();
+        auto& info = all[index];
+        auto from = std::ranges::find(all, pass.prev, &PassInfo::name);
+        if (from == all.end()) return Err("prev {} is not a pass", pass.prev);
+        if (info.program->builtins.prev == -1) return Err("prev needs u_prev");
+        if (from->scale != info.scale) return Err("prev {} has a different scale", pass.prev);
+        info.prev = from - all.begin();
+        return Ok();
+    }
+
     // Json
     static Result<vfx::Pass> readJsonPass(matjson::Value const& json, std::string const& mod) {
         if (!json.isObject()) return Err("not an object");
-        GEODE_UNWRAP(checkFields(json, {"name", "shader", "scale", "inputs", "params", "filter"}));
+        GEODE_UNWRAP(
+            checkFields(json, {"name", "shader", "scale", "inputs", "params", "filter", "prev"})
+        );
         vfx::Pass pass;
         if (json.contains("name")) {
             pass.name = json["name"].asString().unwrapOr("");
@@ -102,6 +115,10 @@ namespace imeslib {
             auto filter = json["filter"].asString().unwrapOr("");
             if (filter == "nearest") pass.nearest = true;
             else if (filter != "linear") return Err("bad filter");
+        }
+        if (json.contains("prev")) {
+            pass.prev = json["prev"].asString().unwrapOr("");
+            if (pass.prev.empty()) return Err("bad prev");
         }
         if (json.contains("inputs")) {
             if (!json["inputs"].isObject()) return Err("inputs is not an object");
@@ -134,6 +151,33 @@ namespace imeslib {
         return Ok(std::move(pass));
     }
 
+    // Aliases
+    static Result<> readAliases(matjson::Value const& json, Expanded& graph) {
+        if (!json.isObject()) return Err("aliases is not an object");
+        for (auto const& item : json) {
+            auto name = item.getKey().value_or("");
+            if (std::ranges::contains(graph.infos, name, &vfx::ParamInfo::name) ||
+                graph.aliases.contains(name))
+                return Err("alias {}: name is already a param or alias", name);
+            if (!item.isArray() || item.size() == 0)
+                return Err("alias {}: not a non-empty array", name);
+            std::vector<std::string> targets;
+            for (auto const& target : item) {
+                auto key = target.asString().unwrapOr("");
+                auto info = std::ranges::find(graph.infos, key, &vfx::ParamInfo::name);
+                if (info == graph.infos.end()) return Err("alias {}: {} is not a param", name, key);
+                auto first = std::ranges::find(
+                    graph.infos, targets.empty() ? key : targets[0], &vfx::ParamInfo::name
+                );
+                if (info->value.index() != first->value.index())
+                    return Err("alias {}: {} has a different type", name, key);
+                targets.push_back(std::move(key));
+            }
+            graph.aliases.emplace(name, std::move(targets));
+        }
+        return Ok();
+    }
+
     // Graph
     static std::map<std::string, Expanded> graphCache;
 
@@ -145,7 +189,7 @@ namespace imeslib {
         auto path = CCFileUtils::get()->fullPathForFilename(file.c_str(), true);
         GEODE_UNWRAP_INTO(auto json, readJsonFile(path));
         if (!json.isObject()) return Err("{}: root is not an object", path);
-        if (auto fields = checkFields(json, {"passes"}); !fields)
+        if (auto fields = checkFields(json, {"passes", "aliases"}); !fields)
             return Err("{}: {}", path, fields.unwrapErr());
         if (!json["passes"].isArray() || json["passes"].size() == 0)
             return Err("{}: passes is not a non-empty array", path);
@@ -161,9 +205,15 @@ namespace imeslib {
             }
             passes.push_back(std::move(pass).unwrap());
         }
-        return expandPasses(passes, mod).mapErr([&](auto const& e) {
+        GEODE_UNWRAP_INTO(auto graph, expandPasses(passes, mod).mapErr([&](auto const& e) {
             return fmt::format("{}: {}", path, e);
-        });
+        }));
+        if (json.contains("aliases")) {
+            GEODE_UNWRAP(readAliases(json["aliases"], graph).mapErr([&](auto const& e) {
+                return fmt::format("{}: {}", path, e);
+            }));
+        }
+        return Ok(std::move(graph));
     }
 
     Result<Expanded> expandGraph(std::string const& name, std::string const& file) {
@@ -182,12 +232,17 @@ namespace imeslib {
     Result<Expanded> expandPasses(std::vector<vfx::Pass> const& passes, std::string const& mod) {
         if (passes.empty()) return Err("no passes");
         Expanded out;
+        auto fail = [&](size_t i, std::string const& why) {
+            auto label = passes[i].name.empty() ? std::to_string(i) : passes[i].name;
+            return fmt::format("pass {}: {}", label, why);
+        };
         for (size_t i = 0; i < passes.size(); i++) {
             auto read = readPass(passes[i], i, passes.size(), mod, out);
-            if (!read) {
-                auto label = passes[i].name.empty() ? std::to_string(i) : passes[i].name;
-                return Err("pass {}: {}", label, read.unwrapErr());
-            }
+            if (!read) return Err(fail(i, read.unwrapErr()));
+        }
+        for (size_t i = 0; i < passes.size(); i++) {
+            auto read = readPrev(passes[i], out.passes, i);
+            if (!read) return Err(fail(i, read.unwrapErr()));
         }
         return Ok(std::move(out));
     }
