@@ -1,0 +1,20 @@
+{
+    "amplitude": {
+        "type": "float",
+        "default": 1.5,
+        "min": 0,
+        "max": 16
+    },
+    "frequency": {
+        "type": "float",
+        "default": 3,
+        "min": 0,
+        "max": 20
+    },
+    "speed": {
+        "type": "float",
+        "default": 4,
+        "min": -20,
+        "max": 20
+    }
+}

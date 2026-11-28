@@ -1,0 +1,50 @@
+{
+    "width": {
+        "type": "float",
+        "default": 3,
+        "min": 0,
+        "max": 50
+    },
+    "color1": {
+        "type": "color",
+        "default": [
+            0.35,
+            0.6,
+            1,
+            1
+        ]
+    },
+    "color2": {
+        "type": "color",
+        "default": [
+            0.8,
+            0.4,
+            1,
+            1
+        ]
+    },
+    "angle": {
+        "type": "float",
+        "default": 45,
+        "min": -360,
+        "max": 360
+    },
+    "speed": {
+        "type": "float",
+        "default": 0,
+        "min": -4,
+        "max": 4
+    },
+    "radius": {
+        "type": "float",
+        "default": 16,
+        "min": 0,
+        "max": 500
+    },
+    "inset": {
+        "type": "float",
+        "default": 0,
+        "min": 0,
+        "max": 500
+    }
+}

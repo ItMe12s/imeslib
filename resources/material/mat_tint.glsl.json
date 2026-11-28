@@ -1,0 +1,32 @@
+{
+    "color1": {
+        "type": "color",
+        "default": [
+            1,
+            0.6,
+            0.3,
+            1
+        ]
+    },
+    "color2": {
+        "type": "color",
+        "default": [
+            0.4,
+            0.6,
+            1,
+            1
+        ]
+    },
+    "angle": {
+        "type": "float",
+        "default": 90,
+        "min": -180,
+        "max": 180
+    },
+    "mode": {
+        "type": "int",
+        "default": 0,
+        "min": 0,
+        "max": 1
+    }
+}

@@ -1,0 +1,28 @@
+{
+    "rect": {
+        "type": "vec4",
+        "default": [
+            0.1,
+            0.1,
+            0.8,
+            0.8
+        ],
+        "min": -2,
+        "max": 2
+    },
+    "feather": {
+        "type": "float",
+        "default": 0,
+        "min": 0,
+        "max": 200
+    },
+    "fillcolor": {
+        "type": "color",
+        "default": [
+            0,
+            0,
+            0,
+            1
+        ]
+    }
+}

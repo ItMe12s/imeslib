@@ -1,0 +1,8 @@
+{
+    "size": {
+        "type": "float",
+        "default": 4,
+        "min": 1,
+        "max": 64
+    }
+}

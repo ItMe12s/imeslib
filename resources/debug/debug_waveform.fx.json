@@ -1,0 +1,24 @@
+{
+    "passes": [
+        {
+            "name": "wave",
+            "shader": "debug_waveform_pass",
+            "scale": 0.5
+        },
+        {
+            "name": "copy",
+            "shader": "debug_waveform_copy"
+        }
+    ],
+    "aliases": {
+        "gain": [
+            "wave.gain"
+        ],
+        "color": [
+            "wave.color"
+        ],
+        "amount": [
+            "wave.amount"
+        ]
+    }
+}

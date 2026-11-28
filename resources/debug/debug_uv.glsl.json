@@ -1,0 +1,17 @@
+{
+    "gridcolor": {
+        "type": "color",
+        "default": [
+            1,
+            1,
+            1,
+            0.6
+        ]
+    },
+    "linewidth": {
+        "type": "float",
+        "default": 1,
+        "min": 0.5,
+        "max": 10
+    }
+}

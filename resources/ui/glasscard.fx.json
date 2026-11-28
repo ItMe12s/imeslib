@@ -1,0 +1,60 @@
+{
+    "passes": [
+        {
+            "name": "d0",
+            "shader": "dualkawase_down",
+            "scale": 0.5
+        },
+        {
+            "name": "d1",
+            "shader": "dualkawase_down",
+            "scale": 0.25
+        },
+        {
+            "name": "u0",
+            "shader": "dualkawase_up",
+            "scale": 0.5
+        },
+        {
+            "name": "u1",
+            "shader": "dualkawase_up",
+            "scale": 1
+        },
+        {
+            "name": "mix",
+            "shader": "glasscard_mix",
+            "inputs": {
+                "u_blur": "u1"
+            }
+        }
+    ],
+    "aliases": {
+        "blur": [
+            "d0.radius",
+            "d1.radius",
+            "u0.radius",
+            "u1.radius"
+        ],
+        "radius": [
+            "mix.radius"
+        ],
+        "inset": [
+            "mix.inset"
+        ],
+        "tint": [
+            "mix.tint"
+        ],
+        "noise": [
+            "mix.noise"
+        ],
+        "saturation": [
+            "mix.saturation"
+        ],
+        "bordercolor": [
+            "mix.bordercolor"
+        ],
+        "borderwidth": [
+            "mix.borderwidth"
+        ]
+    }
+}

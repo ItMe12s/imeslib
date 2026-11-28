@@ -1,0 +1,23 @@
+{
+    "angle": {
+        "type": "float",
+        "default": 90,
+        "min": -180,
+        "max": 180
+    },
+    "width": {
+        "type": "float",
+        "default": 3,
+        "min": 0,
+        "max": 16
+    },
+    "color": {
+        "type": "color",
+        "default": [
+            1,
+            1,
+            1,
+            1
+        ]
+    }
+}

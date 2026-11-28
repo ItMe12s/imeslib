@@ -1,0 +1,12 @@
+{
+    "channel": {
+        "type": "int",
+        "default": 4,
+        "min": 0,
+        "max": 4
+    },
+    "gray": {
+        "type": "bool",
+        "default": true
+    }
+}

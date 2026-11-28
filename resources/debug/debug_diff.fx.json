@@ -1,0 +1,18 @@
+{
+    "passes": [
+        {
+            "name": "store",
+            "shader": "debug_diff_store"
+        },
+        {
+            "name": "diff",
+            "shader": "debug_diff_pass",
+            "prev": "store"
+        }
+    ],
+    "aliases": {
+        "gain": [
+            "diff.gain"
+        ]
+    }
+}

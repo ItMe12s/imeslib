@@ -345,6 +345,12 @@ namespace imeslib::vfx {
 - [x] Built-in `resources/sim/` graphs: trails_brush, ripples, dye, doomfire, life, sand, heat, grayscott (4 steps per frame through `prev`), and stateless metaballs
 - [x] ripples and grayscott keep state in all 4 channels, opaque targets only
 - [ ] Check sim orientation (fire rises, sand falls), ripples speed at different fps, particle clipping at max size in game
+- [x] Built-in `resources/material/`: 17 `mat_` sprite materials, neighbor taps skip texels outside `u_uvRect`
+- [x] Built-in `resources/util/`: lumakey, chromakey, mask, crop, transform, tile, colorfill
+- [x] Built-in `resources/ui/`: roundmask, squircle, border, panelshadow, progressbar, progressring, shimmer, shine, pulse, colorwheel, checker, glasscard graph
+- [x] Built-in `resources/debug/`: debug_uv, debug_channel, debug_heatmap, debug_zebra, debug_pixelgrid, debug_alpha, debug_peaking, debug_split, debug_waveform and debug_diff graphs
+- [x] Texture params with no useful default get no sidecar entry, a `view` default would force a game capture
+- [ ] Check materials on atlas sprites, UI shapes on Node targets with padding, debug_diff in game
 
 ## Render scale
 

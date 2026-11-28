@@ -1,0 +1,8 @@
+{
+    "gain": {
+        "type": "float",
+        "default": 4,
+        "min": 0,
+        "max": 50
+    }
+}

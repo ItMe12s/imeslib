@@ -1,0 +1,23 @@
+{
+    "color": {
+        "type": "color",
+        "default": [
+            0.3,
+            0.9,
+            1,
+            1
+        ]
+    },
+    "lines": {
+        "type": "float",
+        "default": 24,
+        "min": 2,
+        "max": 200
+    },
+    "glitch": {
+        "type": "float",
+        "default": 0.5,
+        "min": 0,
+        "max": 1
+    }
+}

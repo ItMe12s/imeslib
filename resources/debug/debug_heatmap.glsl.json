@@ -1,0 +1,8 @@
+{
+    "contrast": {
+        "type": "float",
+        "default": 1,
+        "min": 0.1,
+        "max": 4
+    }
+}
