@@ -209,38 +209,34 @@ Public types live in `include/vfx.hpp`.
 - [x] Pixel-size params mean pixels at 1080p and scale by builtin `u_px` (pass pixels per 1080p pixel), AA widths and blur radius multipliers stay real pixels and texels
 - [x] Texture params with no useful default get no sidecar entry, a `view` default would force a game capture
 - [x] `tools/check.ps1` rejects uniforms named like GLSL builtins or reserved words
-- [x] `blur/` gauss, box, kawase, dualkawase, zoomblur, motionblur, spinblur
+- [x] `blur/` gauss, dualkawase, zoomblur, motionblur, spinblur
 - [x] `blur/` composites tiltshift, acrylic, glow, dropshadow, orton
 - [x] `bloom/` bloom, lensflare, starglow, godrays graph
-- [x] `color/` grade, levels, curves, channelmix, smh, lut, tonemap, grayscale, sepia, invert, duotone, posterize, threshold
+- [x] `color/` grade, curves, lut, tonemap, grayscale, sepia, invert, duotone, posterize, threshold
 - [x] `curves_identity.png` and `lut_identity.png` are the defaults, stdlib `lut3dRect` samples through the texture rect
 - [x] `lens/` vignette, chromatic, chromatic_spectral, lensdistort, grain, lightleak, retrofilm
 - [x] `stylize/` pixelate, mosaic, ordered_dither (`bluenoise64.png`), ascii, crosshatch, toon, screentone, manga, sketch, watercolor, edges, outline, emboss, xdog, bokeh, kuwahara, median, crt, scanlines, vhs, glitch, kaleidoscope, mirror, voronoiglass, shatter
-- [x] `anime/` focuslines, impactframe, starburst, magiccircle, chargeswirl, glints, smear
 - [x] `distort/` shockwave, ripple, heathaze, swirl, pinch, wave, fisheye, displace, underwater, rainglass
 - [x] `camera/` shake (`trauma`), zoompunch (`progress`)
 - [x] `transition/` fade, wipe, dissolve, exact at `progress` 0 and 1, destination is texture `to` over `color`
 - [x] `temporal/` trails, afterimage, feedback, echo, datamosh, freeze, history decays to exactly 0
 - [x] `sharpen/` cas, unsharp graph, highpass
 - [x] `aa/` fxaa and smaa graph with `smaa_area.png` and `smaa_search.png`
-- [x] `gen/` gen_shape, gen_pattern, gen_gradient, gen_noise, 12 particle effects, fire, smoke, clouds, sky, plasma, aurora, lava, caustics, explosion, orb, lightning, arc, beam, portal, shield, hologram, galaxy, nebula, rainbow
-- [x] `sim/` graphs trails_brush, ripples, dye, doomfire, life, sand, heat, grayscott (4 steps per frame through `prev`), stateless metaballs
-- [x] ripples and grayscott keep state in all 4 channels, opaque targets only
+- [x] `gen/` gen_shape, gen_pattern, gen_gradient, gen_noise
 - [x] `material/` 17 `mat_` sprite materials, neighbor taps skip texels outside `u_uvRect`
 - [x] `util/` lumakey, chromakey, mask, crop, transform, tile, colorfill
-- [x] `ui/` roundmask, squircle, border, panelshadow, progressbar, progressring, shine, pulse, colorwheel, checker, glasscard graph
-- [x] `debug/` debug_uv, debug_channel, debug_heatmap, debug_zebra, debug_pixelgrid, debug_alpha, debug_peaking, debug_split, debug_waveform, debug_diff graph
+- [x] `ui/` roundmask, border, progressring, shine, pulse, liquidglass graph (OverShifted/LiquidGlass MIT port)
+- [x] `debug/` debug_uv, debug_alpha, debug_split, debug_diff graph
 - [x] One quality per effect, no `_low`, `_high` or `_ultra` variants
 - [x] Shared constants in std `math` (`PI`, `TAU`, `GOLDEN_ANGLE`, `SQRT1_2`, `SQRT3`, Rec.709 `LUMA`, `REF_FPS`, `QUANT`), helpers `perFrame`, `premul`, `unpremul`, `overStraight`
-- [x] Graph-only shaders are `<graph>_<role>_pass`, final composites `<graph>_mix`, sim state `<graph>_state`, include-only files `*_common`
+- [x] Graph-only shaders are `<graph>_<role>_pass`, final composites `<graph>_mix`, include-only files `*_common`
 - [ ] Tester "Built-ins" page cycles every `imes.imeslib/` shader on Scene, Game and Hud in game
 - [ ] Same size at 1080p, 4K, render scale 0.5 and on a Node target in game
 - [ ] Dropshadow `offset` sign, glow on Node and Hud in game
 - [ ] LUT PNGs load as full RGBA8 at every texture quality in game
 - [ ] Outline gaps at large `width`, shatter at high `spread` in game
 - [ ] fxaa, cas and smaa against aa-mod, smaa on a transparent target in game
-- [ ] Sim orientation (fire rises, sand falls), ripples speed at different fps, particle clipping at max size in game
-- [ ] Materials on atlas sprites, UI shapes on padded Node targets, debug_diff in game
+- [ ] Materials on atlas sprites, UI shapes on padded Node targets, liquidglass on a Node target, debug_diff in game
 
 ## Render scale
 
