@@ -1,0 +1,56 @@
+{
+    "passes": [
+        {
+            "name": "h",
+            "shader": "gauss_pass",
+            "scale": 0.5,
+            "params": {
+                "direction": [
+                    1,
+                    0
+                ],
+                "radius": 2
+            }
+        },
+        {
+            "name": "v",
+            "shader": "gauss_pass",
+            "scale": 0.5,
+            "params": {
+                "direction": [
+                    0,
+                    1
+                ],
+                "radius": 2
+            }
+        },
+        {
+            "name": "mix",
+            "shader": "liquidglass_mix",
+            "inputs": {
+                "u_blur": "v"
+            }
+        }
+    ],
+    "aliases": {
+        "blur": [
+            "h.radius",
+            "v.radius"
+        ],
+        "power": [
+            "mix.power"
+        ],
+        "refraction": [
+            "mix.refraction"
+        ],
+        "noise": [
+            "mix.noise"
+        ],
+        "glow": [
+            "mix.glow"
+        ],
+        "inset": [
+            "mix.inset"
+        ]
+    }
+}
