@@ -1,0 +1,20 @@
+{
+    "strength": {
+        "type": "float",
+        "default": 1,
+        "min": 0,
+        "max": 4
+    },
+    "leak": {
+        "type": "float",
+        "default": 0.02,
+        "min": 0,
+        "max": 1
+    },
+    "keyframe": {
+        "type": "float",
+        "default": 0,
+        "min": 0,
+        "max": 30
+    }
+}

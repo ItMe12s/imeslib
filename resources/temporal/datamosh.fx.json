@@ -1,0 +1,40 @@
+{
+    "passes": [
+        {
+            "name": "small",
+            "shader": "datamosh_small_pass",
+            "scale": 0.125
+        },
+        {
+            "name": "coarse",
+            "shader": "datamosh_coarse_pass",
+            "scale": 0.125,
+            "prev": "small"
+        },
+        {
+            "name": "fine",
+            "shader": "datamosh_fine_pass",
+            "scale": 0.125,
+            "filter": "nearest",
+            "prev": "small",
+            "inputs": {
+                "u_small": "small"
+            }
+        },
+        {
+            "name": "mix",
+            "shader": "datamosh_mix"
+        }
+    ],
+    "aliases": {
+        "strength": [
+            "mix.strength"
+        ],
+        "leak": [
+            "mix.leak"
+        ],
+        "keyframe": [
+            "mix.keyframe"
+        ]
+    }
+}
