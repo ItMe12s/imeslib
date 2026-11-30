@@ -1,7 +1,9 @@
 #include "render/Capture.hpp"
 #include "render/CaptureState.hpp"
+#include "render/Context.hpp"
 
 #include <Geode/Geode.hpp>
+#include <Geode/cocos/include/CCEventType.h>
 #include <Geode/modify/CCNode.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <array>
@@ -168,6 +170,26 @@ class $modify(ScissorOffset, imeslib::ScissorView) {
         glScissor(box[0] - ox, box[1] - oy, box[2], box[3]);
     }
 };
+
+#ifdef GEODE_IS_ANDROID
+namespace imeslib {
+    class ContextObserver : public CCObject {
+    public:
+        void onForeground(CCObject*) {
+            restoreGl();
+        }
+    };
+} // namespace imeslib
+
+$on_mod(Loaded) {
+    CCNotificationCenter::sharedNotificationCenter()->addObserver(
+        new imeslib::ContextObserver(),
+        callfuncO_selector(imeslib::ContextObserver::onForeground),
+        EVENT_COME_TO_FOREGROUND,
+        nullptr
+    );
+}
+#endif
 
 class $modify(ViewportRescale, imeslib::ScissorView) {
     static void onModify(auto& self) {

@@ -9,7 +9,6 @@
 #include "shader/Registry.hpp"
 
 #include <Geode/Geode.hpp>
-#include <Geode/cocos/include/CCEventType.h>
 #include <Geode/modify/GameManager.hpp>
 #include <algorithm>
 #include <utility>
@@ -48,28 +47,11 @@ namespace imeslib {
         log::info("GL context rebuilt, {} programs recompiled", rebuilt);
     }
 
-#ifdef GEODE_IS_ANDROID
-    class ContextObserver : public CCObject {
-    public:
-        void onForeground(CCObject*) {
-            dropGl(false);
-            rebuildGl();
-        }
-    };
-#endif
+    void restoreGl() {
+        dropGl(false);
+        rebuildGl();
+    }
 } // namespace imeslib
-
-// Startup
-#ifdef GEODE_IS_ANDROID
-$on_mod(Loaded) {
-    CCNotificationCenter::sharedNotificationCenter()->addObserver(
-        new imeslib::ContextObserver(),
-        callfuncO_selector(imeslib::ContextObserver::onForeground),
-        EVENT_COME_TO_FOREGROUND,
-        nullptr
-    );
-}
-#endif
 
 // Hooks
 class $modify(ContextManager, GameManager) {
