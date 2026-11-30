@@ -135,6 +135,7 @@ namespace imeslib {
         uniform float u_time;
         uniform float u_delta;
         uniform float u_intensity;
+        uniform float u_px;
         uniform vec4 u_uvRect;
         uniform vec4 u_quad;
         varying vec2 v_uv;

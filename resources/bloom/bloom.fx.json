@@ -61,6 +61,11 @@
             "up1.radius",
             "up0.radius"
         ],
+        "scatter": [
+            "up2.scatter",
+            "up1.scatter",
+            "up0.scatter"
+        ],
         "strength": [
             "mix.strength"
         ],

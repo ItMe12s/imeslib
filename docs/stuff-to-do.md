@@ -157,7 +157,7 @@ Public types live in `include/vfx.hpp`.
 - [x] Raw GL compile in a bare `CCGLProgram`, cocos aborts on errors
 - [x] One pooled program per fx
 - [x] Params upload on clock tick and on set, no texture params
-- [x] Builtins `u_time`, `u_delta`, `u_intensity`
+- [x] Builtins `u_time`, `u_delta`, `u_intensity`, `u_px` (frame height over 1080)
 - [x] Builtins `u_uvRect` (frame rect in texture uv) and `u_quad` (drawn quad in node space) from the fx's first sprite target, one fx per atlas sprite
 - [x] Only nodes on the stock `PositionTextureColor` program, batched sprites rejected
 - [x] One material per node, a second replaces it and logs

@@ -132,6 +132,7 @@ namespace imeslib {
         glUniform1f(builtins.time, slot.time);
         glUniform1f(builtins.delta, slot.delta);
         glUniform1f(builtins.intensity, slot.suppressed ? 0.f : slot.fade);
+        glUniform1f(builtins.px, CCDirector::get()->getOpenGLView()->getFrameSize().height / 1080.f);
         std::array<float, 4> uvRect = {0.f, 0.f, 1.f, 1.f};
         auto quad = uvRect;
         for (auto const& target : slot.targets) {
