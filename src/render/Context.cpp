@@ -26,23 +26,26 @@ namespace imeslib {
         releaseCapture(deleteNames);
         releaseClearTexture(deleteNames);
         for (auto& [name, shader] : registry) {
-            if (deleteNames && shader.program.name) ccGLDeleteProgram(shader.program.name);
+            if (deleteNames) ccGLDeleteProgram(shader.program.name);
             shader.program = {};
         }
         dropMaterials(deleteNames);
     }
 
     static void rebuildGl() {
+        size_t rebuilt = 0;
         for (auto& [name, shader] : registry) {
             auto used = std::ranges::any_of(slots, [&](Slot const& slot) {
                 return std::ranges::contains(slot.passes, name, &PassInfo::shader);
             });
             if (!used) continue;
             auto program = compileFile(shader.file, name);
-            if (!program) log::error("{}", program.unwrapErr());
+            if (program) rebuilt++;
+            else log::error("rebuild of {} failed: {}", name, program.unwrapErr());
             shader.program = std::move(program).unwrapOrDefault();
         }
         rebuildMaterials();
+        log::info("GL context rebuilt, {} programs recompiled", rebuilt);
     }
 
     class ContextObserver : public CCObject {

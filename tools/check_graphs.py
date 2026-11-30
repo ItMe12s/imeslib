@@ -147,7 +147,7 @@ class Checker:
         if index + 1 == count and scale != 1:
             raise Failure("last pass scale must be 1")
         if "filter" in item and item["filter"] not in ("linear", "nearest"):
-            raise Failure("bad filter")
+            raise Failure(f"unknown filter {item['filter']}")
         if "prev" in item and (not isinstance(item["prev"], str) or not item["prev"]):
             raise Failure("bad prev")
         inputs = item.get("inputs", {})
@@ -202,7 +202,7 @@ class Checker:
             raise Failure("aliases is not an object")
         for name, targets in aliases.items():
             if name in keys:
-                raise Failure(f"alias {name}: name is already a param or alias")
+                raise Failure(f"alias {name}: name is already a param")
             if not isinstance(targets, list) or not targets:
                 raise Failure(f"alias {name}: not a non-empty array")
             first = None
@@ -221,8 +221,10 @@ class Checker:
         if extra:
             raise Failure(f"unknown field {sorted(extra)[0]}")
         items = data.get("passes")
-        if not isinstance(items, list) or not items:
-            raise Failure("passes is not a non-empty array")
+        if not isinstance(items, list):
+            raise Failure("passes is not an array")
+        if not items:
+            raise Failure("no passes")
         done = []
         for index, item in enumerate(items):
             label = str(index)

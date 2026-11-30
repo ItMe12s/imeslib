@@ -128,18 +128,16 @@ namespace imeslib {
             fn(state);
     }
 
-    inline Program copyProgram;
-    inline bool copyFailed = false;
-    inline bool ssaaFailed = false;
-    inline bool fsrFailed = false;
     inline float worldScale = 1.f;
+    inline bool keepWorld = false;
+    inline bool keepGame = false;
     inline Upscaler upscaler = Upscaler::Bilinear;
     inline float fsrStrength = 1.f;
     inline std::optional<Active> active;
 
     // Chain
     template <class T>
-    inline bool holds(vfx::Target const& target) {
+    bool holds(vfx::Target const& target) {
         return std::holds_alternative<T>(target);
     }
 
@@ -155,7 +153,6 @@ namespace imeslib {
     }
 
     std::vector<Pass> chainOf(geode::FunctionRef<bool(vfx::Target const&)> match);
-    bool anyView(std::optional<bool> hud = std::nullopt);
 
     // Draw
     void setDrawState();
@@ -165,10 +162,9 @@ namespace imeslib {
         Out const& prev, GLsizei w, GLsizei h, bool transparent, std::array<float, 4> const& screen
     );
     bool copyReady();
-    void drawCopy(
-        Program const& program, RenderTarget const& source, GLsizei w, GLsizei h, bool transparent
-    );
+    void drawCopy(RenderTarget const& source, GLsizei w, GLsizei h, bool transparent);
     void resolve(RenderTarget& source, GLsizei w, GLsizei h, bool transparent);
+    void releaseDraw(bool deleteNames);
 
     // Capture
     void capture(

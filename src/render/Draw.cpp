@@ -9,13 +9,23 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <string>
 #include <utility>
 #include <vector>
 
 using namespace geode::prelude;
 
 namespace imeslib {
+
+    // State
+    struct Scaler {
+        Program const* program = nullptr;
+        bool failed = false;
+    };
+
+    static Program copyProgram;
+    static bool copyFailed = false;
+    static Scaler ssaa;
+    static Scaler fsr;
 
     // Pass
     void setDrawState() {
@@ -99,7 +109,7 @@ namespace imeslib {
             slot.anchorUv.y * screen[3] + screen[1]
         );
         glUniform1f(builtins.zoom, slot.zoom);
-        glUniform1f(builtins.px, static_cast<float>(h) * screen[3] / 1080.f);
+        glUniform1f(builtins.px, static_cast<float>(h) * screen[3] / pxReference);
         bindOut(0, source);
         drawQuad();
         restoreFilters();
@@ -115,17 +125,19 @@ namespace imeslib {
         return copyProgram.name != 0;
     }
 
-    static Program const& scaleProgram(std::string const& name, bool& failed) {
-        if (!failed) {
+    static Program const& scaleProgram(char const* name, Scaler& scaler) {
+        if (!scaler.failed && !(scaler.program && scaler.program->name)) {
             auto program = compiled(name);
-            if (program) return *program.unwrap();
-            log::error("{} program failed: {}", name, program.unwrapErr());
-            failed = true;
+            if (program) scaler.program = program.unwrap();
+            else {
+                log::error("{} program failed: {}", name, program.unwrapErr());
+                scaler.failed = true;
+            }
         }
-        return copyProgram;
+        return scaler.failed ? copyProgram : *scaler.program;
     }
 
-    void drawCopy(
+    static void drawWith(
         Program const& program, RenderTarget const& source, GLsizei w, GLsizei h, bool transparent
     ) {
         auto const& builtins = program.builtins;
@@ -137,15 +149,19 @@ namespace imeslib {
         drawQuad();
     }
 
+    void drawCopy(RenderTarget const& source, GLsizei w, GLsizei h, bool transparent) {
+        drawWith(copyProgram, source, w, h, transparent);
+    }
+
     void resolve(RenderTarget& source, GLsizei w, GLsizei h, bool transparent) {
         auto [sw, sh] = source.size();
-        if (sw == w && sh == h) return drawCopy(copyProgram, source, w, h, transparent);
+        if (sw == w && sh == h) return drawCopy(source, w, h, transparent);
         auto larger = sw >= w && sh >= h;
         auto nearest = !larger && upscaler == Upscaler::Nearest;
         Program const* program = &copyProgram;
-        if (larger) program = &scaleProgram("imes.imeslib/ssaa", ssaaFailed);
+        if (larger) program = &scaleProgram("imes.imeslib/ssaa", ssaa);
         else if (upscaler == Upscaler::Fsr) {
-            program = &scaleProgram("imes.imeslib/fsr", fsrFailed);
+            program = &scaleProgram("imes.imeslib/fsr", fsr);
             if (auto strength = program->uniforms.find("strength");
                 strength != program->uniforms.end()) {
                 ccGLUseProgram(program->name);
@@ -154,7 +170,15 @@ namespace imeslib {
         }
         ccGLBindTexture2DN(0, source.texture());
         source.setFilter(nearest ? GL_NEAREST : GL_LINEAR, 0);
-        drawCopy(*program, source, w, h, transparent);
-        if (nearest) source.setFilter(GL_LINEAR, 0);
+        drawWith(*program, source, w, h, transparent);
+        source.setFilter(GL_LINEAR, 0);
+    }
+
+    void releaseDraw(bool deleteNames) {
+        if (deleteNames) ccGLDeleteProgram(copyProgram.name);
+        copyProgram = {};
+        copyFailed = false;
+        ssaa = {};
+        fsr = {};
     }
 } // namespace imeslib

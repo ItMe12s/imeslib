@@ -4,11 +4,14 @@
 
 #include <Geode/Result.hpp>
 #include <Geode/cocos/platform/CCGL.h>
+#include <functional>
 #include <map>
 #include <string>
 #include <string_view>
 
 namespace imeslib {
+
+    constexpr float pxReference = 1080.f;
 
     struct Uniform {
         GLint location = -1;

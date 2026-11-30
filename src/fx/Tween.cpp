@@ -1,7 +1,5 @@
 #include "fx/Tween.hpp"
 
-#include "fx/Slot.hpp"
-
 #include <Geode/Geode.hpp>
 #include <algorithm>
 #include <array>
@@ -69,45 +67,46 @@ namespace imeslib {
     }
 
     // Lerp
-    static std::optional<vfx::Value> lerp(vfx::Value const& a, vfx::Value const& b, float t) {
-        if (a.index() != b.index()) return std::nullopt;
+    static bool lerp(vfx::Value const& a, vfx::Value const& b, float t, vfx::Value* out = nullptr) {
+        if (a.index() != b.index()) return false;
         return std::visit(
-            [&](auto const& x) -> std::optional<vfx::Value> {
+            [&](auto const& x) {
                 using T = std::decay_t<decltype(x)>;
                 auto const& y = std::get<T>(b);
-                if constexpr (std::is_same_v<T, float>) {
-                    return vfx::Value(std::lerp(x, y, t));
-                }
-                else if constexpr (std::is_same_v<T, CCPoint>) {
-                    return vfx::Value(CCPoint{std::lerp(x.x, y.x, t), std::lerp(x.y, y.y, t)});
-                }
-                else if constexpr (
-                    std::is_same_v<T, std::array<float, 3>> || std::is_same_v<T, std::array<float, 4>>
-                ) {
-                    T out;
-                    for (size_t i = 0; i < out.size(); i++)
-                        out[i] = std::lerp(x[i], y[i], t);
-                    return vfx::Value(out);
-                }
-                else if constexpr (std::is_same_v<T, ccColor4F>) {
-                    return vfx::Value(
-                        ccColor4F{
-                            std::lerp(x.r, y.r, t),
-                            std::lerp(x.g, y.g, t),
-                            std::lerp(x.b, y.b, t),
-                            std::lerp(x.a, y.a, t)
-                        }
-                    );
+                auto mix = [&](float p, float q) {
+                    return std::lerp(p, q, t);
+                };
+                constexpr auto discrete = std::is_same_v<T, bool> || std::is_same_v<T, int> ||
+                    std::is_same_v<T, vfx::Texture>;
+                if constexpr (discrete) {
+                    return false;
                 }
                 else if constexpr (std::is_same_v<T, std::vector<float>>) {
-                    if (x.size() != y.size()) return std::nullopt;
-                    std::vector<float> out(x.size());
+                    if (x.size() != y.size()) return false;
+                    if (!out) return true;
+                    if (!std::holds_alternative<T>(*out)) *out = vfx::Value(T{});
+                    auto& value = std::get<T>(*out);
+                    value.resize(x.size());
                     for (size_t i = 0; i < x.size(); i++)
-                        out[i] = std::lerp(x[i], y[i], t);
-                    return vfx::Value(std::move(out));
+                        value[i] = mix(x[i], y[i]);
+                    return true;
                 }
                 else {
-                    return std::nullopt;
+                    if (!out) return true;
+                    if constexpr (std::is_same_v<T, float>) *out = vfx::Value(mix(x, y));
+                    else if constexpr (std::is_same_v<T, CCPoint>)
+                        *out = vfx::Value(CCPoint{mix(x.x, y.x), mix(x.y, y.y)});
+                    else if constexpr (std::is_same_v<T, ccColor4F>)
+                        *out = vfx::Value(
+                            ccColor4F{mix(x.r, y.r), mix(x.g, y.g), mix(x.b, y.b), mix(x.a, y.a)}
+                        );
+                    else {
+                        T value;
+                        for (size_t i = 0; i < value.size(); i++)
+                            value[i] = mix(x[i], y[i]);
+                        *out = vfx::Value(value);
+                    }
+                    return true;
                 }
             },
             a
@@ -154,7 +153,7 @@ namespace imeslib {
         else {
             auto alpha =
                 local < info.time ? local / info.time : 1.f - (local - info.time) / info.time;
-            target = *lerp(tween.from, tween.to, ease(alpha, info.style, info.direction));
+            lerp(tween.from, tween.to, ease(alpha, info.style, info.direction), &target);
         }
         return false;
     }

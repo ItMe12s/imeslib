@@ -33,6 +33,12 @@ namespace imeslib {
         });
     }
 
+    Result<GLenum> readFilter(matjson::Value const& json) {
+        auto filter = json.asString().unwrapOr("");
+        if (filter != "nearest" && filter != "linear") return Err("unknown filter {}", filter);
+        return Ok(filter == "nearest" ? GLenum{GL_NEAREST} : GLenum{GL_LINEAR});
+    }
+
     // Parsing
     template <class T, class F = std::identity>
     static Result<vfx::Value> parse(matjson::Value const& json, std::string const& invalid, F make = {}) {
@@ -50,7 +56,7 @@ namespace imeslib {
                 std::in_range<int>(json.asInt().unwrapOr(0)) :
                 json.isExactlyUInt() && std::in_range<int>(json.asUInt().unwrapOr(0));
             if (!valid) return Err(invalid);
-            return Ok(vfx::Value(static_cast<int>(json.asInt().unwrapOr(0))));
+            return parse<int>(json, invalid);
         }
         if (type == "float") return parse<float>(json, invalid);
         if (type == "texture") {
@@ -82,9 +88,7 @@ namespace imeslib {
     Result<vfx::Value> parseParam(Uniform const& u, matjson::Value const& json) {
         auto type = typeName(u);
         if (type.empty()) return Err("unsupported uniform type");
-        GEODE_UNWRAP_INTO(auto value, parseDefault(type, json));
-        if (!fits(u, value)) return Err("type {} does not match the uniform", type);
-        return Ok(std::move(value));
+        return parseDefault(type, json);
     }
 
     // Defaults
@@ -93,9 +97,7 @@ namespace imeslib {
     ) {
         if (!entry.isObject()) return Err("entry is not an object");
         GEODE_UNWRAP(checkFields(entry, {"type", "default", "min", "max", "filter"}));
-        if (!entry.contains("type")) return Err("missing type");
-        if (!entry.contains("default")) return Err("missing default");
-        if (!entry["type"].isString()) return Err("type is not a string");
+        if (!entry["type"].isString()) return Err("type is missing or not a string");
         auto type = entry["type"].asString().unwrapOr("");
         GEODE_UNWRAP_INTO(auto value, parseDefault(type, entry["default"]));
         auto uniform = program.uniforms.find(name);
@@ -103,9 +105,7 @@ namespace imeslib {
         if (!fits(uniform->second, value)) return Err("type {} does not match the uniform", type);
         if (entry.contains("filter")) {
             if (type != "texture") return Err("filter on a {}", type);
-            auto filter = entry["filter"].asString().unwrapOr("");
-            if (filter != "nearest" && filter != "linear") return Err("unknown filter {}", filter);
-            uniform->second.filter = filter == "nearest" ? GL_NEAREST : GL_LINEAR;
+            GEODE_UNWRAP_INTO(uniform->second.filter, readFilter(entry["filter"]));
         }
         vfx::ParamInfo info{name, std::move(value)};
         for (auto [field, bound] : {std::pair{"min", &info.min}, std::pair{"max", &info.max}}) {
@@ -124,11 +124,10 @@ namespace imeslib {
         vfx::ParamInfos infos;
         for (auto const& item : json) {
             auto name = item.getKey().value_or("");
-            if (std::ranges::contains(infos, name, &vfx::ParamInfo::name))
-                return Err("{}: {}: duplicate key", path, name);
-            auto info = readEntry(name, item, program);
-            if (!info) return Err("{}: {}: {}", path, name, info.unwrapErr());
-            infos.push_back(std::move(info).unwrap());
+            GEODE_UNWRAP_INTO(auto info, readEntry(name, item, program).mapErr([&](auto const& e) {
+                return fmt::format("{}: {}: {}", path, name, e);
+            }));
+            infos.push_back(std::move(info));
         }
         return Ok(std::move(infos));
     }

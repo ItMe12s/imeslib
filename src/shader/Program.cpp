@@ -5,6 +5,7 @@
 #include <Geode/Geode.hpp>
 #include <algorithm>
 #include <array>
+#include <initializer_list>
 #include <utility>
 #include <vector>
 
@@ -79,8 +80,7 @@ namespace imeslib {
                 vec4 e = effect(scene, v_uv);
                 vec3 s = source.rgb;
                 vec3 rgb = e.rgb;
-                if (u_blend == 0) rgb = e.rgb;
-                else if (u_blend == 1) rgb = min(s + e.rgb, 1.0);
+                if (u_blend == 1) rgb = min(s + e.rgb, 1.0);
                 else if (u_blend == 2) rgb = s * e.rgb;
                 else if (u_blend == 3) rgb = 1.0 - (1.0 - s) * (1.0 - e.rgb);
                 else if (u_blend == 4)
@@ -190,7 +190,7 @@ namespace imeslib {
         return log;
     }
 
-    static Result<GLuint> compileShader(GLenum type, std::vector<std::string_view> const& sources) {
+    static Result<GLuint> compileShader(GLenum type, std::initializer_list<std::string_view> sources) {
         std::vector<GLchar const*> data;
         std::vector<GLint> lengths;
         for (auto source : sources) {
@@ -208,7 +208,7 @@ namespace imeslib {
 
         auto log = infoLog(shader, true);
         glDeleteShader(shader);
-        return Err(log);
+        return Err("{}: {}", type == GL_VERTEX_SHADER ? "vertex" : "fragment", log);
     }
 
     static std::map<std::string, Uniform, std::less<>> activeUniforms(GLuint program) {
@@ -380,36 +380,38 @@ namespace imeslib {
             auto vertex,
             compileShader(GL_VERTEX_SHADER, {version, material ? materialVertexSource : vertexSource})
         );
-        auto fragment = compileShader(
-            GL_FRAGMENT_SHADER,
-            {version,
-             extension,
-             precision,
-             material ? materialFragmentHeader : fragmentHeader,
-             source,
-             material ? materialFragmentMain : fragmentMain}
+        GEODE_UNWRAP_INTO(
+            auto fragment,
+            compileShader(
+                GL_FRAGMENT_SHADER,
+                {version,
+                 extension,
+                 precision,
+                 material ? materialFragmentHeader : fragmentHeader,
+                 source,
+                 material ? materialFragmentMain : fragmentMain}
+            )
+                .inspectErr([&](auto const&) {
+                    glDeleteShader(vertex);
+                })
         );
-        if (fragment.isErr()) {
-            glDeleteShader(vertex);
-            return Err(fragment.unwrapErr());
-        }
 
         auto program = glCreateProgram();
         glAttachShader(program, vertex);
-        glAttachShader(program, fragment.unwrap());
+        glAttachShader(program, fragment);
         glBindAttribLocation(program, kCCVertexAttrib_Position, "a_position");
         glBindAttribLocation(program, kCCVertexAttrib_TexCoords, "a_texCoord");
         if (material) glBindAttribLocation(program, kCCVertexAttrib_Color, "a_color");
         glLinkProgram(program);
         glDeleteShader(vertex);
-        glDeleteShader(fragment.unwrap());
+        glDeleteShader(fragment);
 
         GLint linked = GL_FALSE;
         glGetProgramiv(program, GL_LINK_STATUS, &linked);
         if (linked != GL_TRUE) {
             auto log = infoLog(program, false);
             ccGLDeleteProgram(program);
-            return Err(log);
+            return Err("link: {}", log);
         }
 
         auto uniforms = activeUniforms(program);
@@ -418,10 +420,9 @@ namespace imeslib {
             auto uniform = uniforms.find(name);
             builtins.*member = uniform == uniforms.end() ? -1 : uniform->second.location;
         }
-        if (auto limits = checkLimits(uniforms, builtins.prev != -1, material); !limits) {
+        GEODE_UNWRAP(checkLimits(uniforms, builtins.prev != -1, material).inspectErr([&](auto const&) {
             ccGLDeleteProgram(program);
-            return Err(limits.unwrapErr());
-        }
+        }));
         std::erase_if(uniforms, [](auto const& entry) {
             return entry.first.starts_with("CC_") || isBuiltin(entry.first);
         });

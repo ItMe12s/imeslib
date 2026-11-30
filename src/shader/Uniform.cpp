@@ -48,15 +48,21 @@ namespace imeslib {
             [&](auto const& v) {
                 using T = std::decay_t<decltype(v)>;
                 if constexpr (std::is_same_v<T, std::vector<float>>) return laneCount(u.type) > 0;
-                GLenum type = GL_SAMPLER_2D;
-                if constexpr (std::is_same_v<T, bool>) type = GL_BOOL;
-                else if constexpr (std::is_same_v<T, int>) type = GL_INT;
-                else if constexpr (std::is_same_v<T, float>) type = GL_FLOAT;
-                else if constexpr (std::is_same_v<T, CCPoint>) type = GL_FLOAT_VEC2;
-                else if constexpr (std::is_same_v<T, std::array<float, 3>>) type = GL_FLOAT_VEC3;
-                else if constexpr (std::is_same_v<T, std::array<float, 4>>) type = GL_FLOAT_VEC4;
-                else if constexpr (std::is_same_v<T, ccColor4F>) type = GL_FLOAT_VEC4;
-                return u.type == type && u.size == 1;
+                else {
+                    GLenum type = 0;
+                    if constexpr (std::is_same_v<T, bool>) type = GL_BOOL;
+                    else if constexpr (std::is_same_v<T, int>) type = GL_INT;
+                    else if constexpr (std::is_same_v<T, float>) type = GL_FLOAT;
+                    else if constexpr (std::is_same_v<T, CCPoint>) type = GL_FLOAT_VEC2;
+                    else if constexpr (std::is_same_v<T, std::array<float, 3>>)
+                        type = GL_FLOAT_VEC3;
+                    else if constexpr (std::is_same_v<T, std::array<float, 4>>)
+                        type = GL_FLOAT_VEC4;
+                    else if constexpr (std::is_same_v<T, ccColor4F>) type = GL_FLOAT_VEC4;
+                    else if constexpr (std::is_same_v<T, vfx::Texture>) type = GL_SAMPLER_2D;
+                    else static_assert(!std::is_same_v<T, T>, "fits: unhandled vfx::Value type");
+                    return u.type == type && u.size == 1;
+                }
             },
             value
         );

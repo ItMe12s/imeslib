@@ -10,6 +10,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -18,6 +19,10 @@ using namespace geode::prelude;
 namespace imeslib {
 
     // Passes
+    static std::string passLabel(std::string_view name, size_t index) {
+        return name.empty() ? std::to_string(index) : std::string(name);
+    }
+
     static Result<> readInputs(
         std::vector<std::pair<std::string, std::string>> const& inputs, Program const& program,
         std::vector<PassInfo> const& done, PassInfo& info
@@ -64,7 +69,6 @@ namespace imeslib {
             return Err("duplicate pass name");
         if (pass.shader.empty()) return Err("missing shader");
         auto shader = qualify(pass.shader, mod);
-        if (isGraph(shader)) return Err("graphs can't be passes");
         GEODE_UNWRAP_INTO(auto program, compiled(shader));
         if (program->material) return Err("material shaders can't be passes");
         info.scale = pass.scale;
@@ -96,6 +100,12 @@ namespace imeslib {
     }
 
     // Json
+    static Result<std::string> readName(matjson::Value const& json, std::string_view key) {
+        auto name = json[key].asString().unwrapOr("");
+        if (name.empty()) return Err("bad {}", key);
+        return Ok(std::move(name));
+    }
+
     static Result<vfx::Pass> readJsonPass(matjson::Value const& json, std::string const& mod) {
         if (!json.isObject()) return Err("not an object");
         GEODE_UNWRAP(
@@ -103,23 +113,20 @@ namespace imeslib {
         );
         vfx::Pass pass;
         if (json.contains("name")) {
-            pass.name = json["name"].asString().unwrapOr("");
-            if (pass.name.empty()) return Err("bad name");
+            GEODE_UNWRAP_INTO(pass.name, readName(json, "name"));
         }
-        if (!json.contains("shader") || !json["shader"].isString()) return Err("missing shader");
+        if (!json["shader"].isString()) return Err("missing shader");
         pass.shader = json["shader"].asString().unwrapOr("");
         if (json.contains("scale")) {
             if (!json["scale"].isNumber()) return Err("scale is not a number");
             pass.scale = json["scale"].asFloat().unwrapOr(0.f);
         }
         if (json.contains("filter")) {
-            auto filter = json["filter"].asString().unwrapOr("");
-            if (filter == "nearest") pass.nearest = true;
-            else if (filter != "linear") return Err("bad filter");
+            GEODE_UNWRAP_INTO(auto filter, readFilter(json["filter"]));
+            pass.nearest = filter == GL_NEAREST;
         }
         if (json.contains("prev")) {
-            pass.prev = json["prev"].asString().unwrapOr("");
-            if (pass.prev.empty()) return Err("bad prev");
+            GEODE_UNWRAP_INTO(pass.prev, readName(json, "prev"));
         }
         if (json.contains("inputs")) {
             if (!json["inputs"].isObject()) return Err("inputs is not an object");
@@ -155,9 +162,8 @@ namespace imeslib {
         if (!json.isObject()) return Err("aliases is not an object");
         for (auto const& item : json) {
             auto name = item.getKey().value_or("");
-            if (std::ranges::contains(graph.infos, name, &vfx::ParamInfo::name) ||
-                graph.aliases.contains(name))
-                return Err("alias {}: name is already a param or alias", name);
+            if (std::ranges::contains(graph.infos, name, &vfx::ParamInfo::name))
+                return Err("alias {}: name is already a param", name);
             if (!item.isArray() || item.size() == 0)
                 return Err("alias {}: not a non-empty array", name);
             std::vector<std::string> targets;
@@ -183,64 +189,55 @@ namespace imeslib {
         graphCache.clear();
     }
 
+    static Result<Expanded> parseGraph(matjson::Value const& json, std::string const& mod) {
+        if (!json.isObject()) return Err("root is not an object");
+        GEODE_UNWRAP(checkFields(json, {"passes", "aliases"}));
+        if (!json["passes"].isArray()) return Err("passes is not an array");
+        std::vector<vfx::Pass> passes;
+        for (auto const& item : json["passes"]) {
+            auto label = passLabel(item["name"].asString().unwrapOr(""), passes.size());
+            GEODE_UNWRAP_INTO(auto pass, readJsonPass(item, mod).mapErr([&](auto const& e) {
+                return fmt::format("pass {}: {}", label, e);
+            }));
+            passes.push_back(std::move(pass));
+        }
+        GEODE_UNWRAP_INTO(auto graph, expandPasses(passes, mod));
+        if (json.contains("aliases")) GEODE_UNWRAP(readAliases(json["aliases"], graph));
+        return Ok(std::move(graph));
+    }
+
     static Result<Expanded> readGraph(std::string const& name, std::string const& file) {
         auto path = CCFileUtils::get()->fullPathForFilename(file.c_str(), true);
         GEODE_UNWRAP_INTO(auto json, readJsonFile(path));
-        if (!json.isObject()) return Err("{}: root is not an object", path);
-        if (auto fields = checkFields(json, {"passes", "aliases"}); !fields)
-            return Err("{}: {}", path, fields.unwrapErr());
-        if (!json["passes"].isArray() || json["passes"].size() == 0)
-            return Err("{}: passes is not a non-empty array", path);
-        auto mod = std::string(modOf(name));
-        std::vector<vfx::Pass> passes;
-        for (auto const& item : json["passes"]) {
-            auto pass = readJsonPass(item, mod);
-            if (!pass) {
-                auto label = item.isObject() && item["name"].isString() ?
-                    item["name"].asString().unwrapOr("") :
-                    std::to_string(passes.size());
-                return Err("{}: pass {}: {}", path, label, pass.unwrapErr());
-            }
-            passes.push_back(std::move(pass).unwrap());
-        }
-        GEODE_UNWRAP_INTO(auto graph, expandPasses(passes, mod).mapErr([&](auto const& e) {
+        return parseGraph(json, std::string(modOf(name))).mapErr([&](auto const& e) {
             return fmt::format("{}: {}", path, e);
-        }));
-        if (json.contains("aliases")) {
-            GEODE_UNWRAP(readAliases(json["aliases"], graph).mapErr([&](auto const& e) {
-                return fmt::format("{}: {}", path, e);
-            }));
-        }
-        return Ok(std::move(graph));
+        });
     }
 
     Result<Expanded> expandGraph(std::string const& name, std::string const& file) {
         auto cached = graphCache.find(name);
         if (cached != graphCache.end()) {
             for (auto const& pass : cached->second.passes) {
-                if (pass.program->name == 0) GEODE_UNWRAP(compiled(pass.shader));
+                GEODE_UNWRAP(compiled(pass.shader));
             }
             return Ok(cached->second);
         }
         GEODE_UNWRAP_INTO(auto graph, readGraph(name, file));
-        graphCache[name] = graph;
-        return Ok(std::move(graph));
+        return Ok(graphCache.emplace(name, std::move(graph)).first->second);
     }
 
     Result<Expanded> expandPasses(std::vector<vfx::Pass> const& passes, std::string const& mod) {
         if (passes.empty()) return Err("no passes");
         Expanded out;
-        auto fail = [&](size_t i, std::string const& why) {
-            auto label = passes[i].name.empty() ? std::to_string(i) : passes[i].name;
-            return fmt::format("pass {}: {}", label, why);
-        };
         for (size_t i = 0; i < passes.size(); i++) {
-            auto read = readPass(passes[i], i, passes.size(), mod, out);
-            if (!read) return Err(fail(i, read.unwrapErr()));
+            GEODE_UNWRAP(readPass(passes[i], i, passes.size(), mod, out).mapErr([&](auto const& e) {
+                return fmt::format("pass {}: {}", passLabel(passes[i].name, i), e);
+            }));
         }
         for (size_t i = 0; i < passes.size(); i++) {
-            auto read = readPrev(passes[i], out.passes, i);
-            if (!read) return Err(fail(i, read.unwrapErr()));
+            GEODE_UNWRAP(readPrev(passes[i], out.passes, i).mapErr([&](auto const& e) {
+                return fmt::format("pass {}: {}", passLabel(passes[i].name, i), e);
+            }));
         }
         return Ok(std::move(out));
     }

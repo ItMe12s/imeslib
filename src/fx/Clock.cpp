@@ -20,8 +20,7 @@ namespace imeslib {
     static GJBaseGameLayer* seenGame = nullptr;
 
     // Targets
-    static bool inGame(Slot const& slot) {
-        auto game = GJBaseGameLayer::get();
+    static bool inGame(Slot const& slot, GJBaseGameLayer* game) {
         if (slot.targets.empty() || !game) return false;
         return std::ranges::all_of(slot.targets, [&](vfx::Target const& target) {
             auto node = nodeOf(target);
@@ -32,13 +31,11 @@ namespace imeslib {
     }
 
     // Anchors
-    static void updateAnchor(Slot& slot) {
+    static void updateAnchor(Slot& slot, GJBaseGameLayer* game, CCSize const& size) {
         slot.anchorUv = CCPoint(0.5f, 0.5f);
         slot.zoom = 1.f;
         auto object = slot.anchor.lock();
-        auto game = GJBaseGameLayer::get();
         if (!object || !game) return;
-        auto size = CCDirector::get()->getWinSize();
         auto center = CCPoint(size) * 0.5f;
         auto space = object->getParent() ? object->getParent() : game->m_objectLayer;
         auto point = space->convertToWorldSpace(object->getPosition());
@@ -78,12 +75,14 @@ namespace imeslib {
         auto delta = std::min(CCDirector::get()->getDeltaTime(), maxDelta);
         auto game = std::min(gameDelta, maxDelta);
         gameDelta = 0.f;
+        auto layer = GJBaseGameLayer::get();
+        auto size = CCDirector::get()->getWinSize();
         std::vector<vfx::Fx> expired;
         for (auto& slot : slots) {
             if (!slot.alive) continue;
-            updateAnchor(slot);
+            updateAnchor(slot, layer, size);
             auto frozen = slot.paused || slot.suppressed;
-            auto step = frozen ? 0.f : inGame(slot) ? game : delta;
+            auto step = frozen ? 0.f : inGame(slot, layer) ? game : delta;
             slot.delta = step;
             if (frozen) continue;
             slot.time += step;

@@ -62,8 +62,7 @@ namespace imeslib {
     }
 
     bool GlGuard::enabled(GLenum cap) const {
-        auto entry = std::ranges::find(enableCaps, cap);
-        return entry != enableCaps.end() && m_enables[entry - enableCaps.begin()];
+        return m_enables[std::ranges::find(enableCaps, cap) - enableCaps.begin()];
     }
 
     void GlGuard::restore() const {
@@ -116,7 +115,7 @@ namespace imeslib {
     // Render target
     bool RenderTarget::resize(GLsizei width, GLsizei height, bool stencil) {
         if (width <= 0 || height <= 0 || m_failed == std::array{width, height}) return false;
-        if (m_texture && width == m_width && height == m_height) return true;
+        if (width == m_width && height == m_height) return true;
         if (!m_texture) {
             glGenTextures(1, &m_texture);
             glGenFramebuffers(1, &m_framebuffer);
@@ -188,7 +187,11 @@ namespace imeslib {
 
     void RenderTarget::release(bool deleteNames) {
         if (deleteNames) {
-            if (m_texture) ccGLDeleteTextureN(0, m_texture);
+            // ccGLDeleteTextureN only clears the cache of the unit it is given
+            if (m_texture) {
+                for (GLint unit = 0; unit < textureUnits; ++unit)
+                    ccGLDeleteTextureN(unit, m_texture);
+            }
             glDeleteFramebuffers(1, &m_framebuffer);
             glDeleteRenderbuffers(1, &m_stencil);
         }
@@ -211,7 +214,7 @@ namespace imeslib {
     }
 
     void releaseClearTexture(bool deleteNames) {
-        if (deleteNames && clearTexture) ccGLDeleteTextureN(clearUnit, clearTexture);
+        if (deleteNames) ccGLDeleteTextureN(clearUnit, clearTexture);
         clearTexture = 0;
     }
 

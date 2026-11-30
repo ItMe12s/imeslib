@@ -6,6 +6,8 @@
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <array>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #ifdef GEODE_IS_MOBILE
@@ -30,7 +32,7 @@ namespace imeslib {
 #endif
 
     // Hook setup
-    static void prepare(auto& self, std::string const& name, Hook*& out, int priority) {
+    static void prepare(auto& self, std::string_view name, Hook*& out, int priority) {
         auto hook = self.getHook(name);
         if (!hook) {
             log::error("capture hook not found: {}", hook.unwrapErr());
@@ -40,6 +42,13 @@ namespace imeslib {
         out->setAutoEnable(false);
         if (auto res = self.setHookPriority(name, priority); !res)
             log::error("capture hook priority failed: {}", res.unwrapErr());
+    }
+
+    // Settings
+    template <class T>
+    static void bindSetting(std::string_view key, auto fn) {
+        fn(Mod::get()->getSettingValue<T>(key));
+        listenForSettingChanges<T>(std::string(key), std::move(fn));
     }
 } // namespace imeslib
 
@@ -81,15 +90,14 @@ class $modify(CaptureGame, GJBaseGameLayer) {
         if (!isVisible()) return GJBaseGameLayer::visit();
         auto noHud = imeslib::chainOf(imeslib::isGame(false));
         auto hudOnly = imeslib::chainOf(imeslib::holds<imeslib::vfx::Hud>);
-        auto keepWorld = imeslib::anyView(false);
-        auto keepGame = imeslib::anyView(true);
         imeslib::capture(
             imeslib::gameCapture,
             imeslib::chainOf(imeslib::isGame(true)),
             imeslib::Backdrop::Black,
             std::nullopt,
             [&] {
-                if (noHud.empty() && hudOnly.empty() && !keepWorld && imeslib::worldScale == 1.f)
+                if (noHud.empty() && hudOnly.empty() && !imeslib::keepWorld &&
+                    imeslib::worldScale == 1.f)
                     return GJBaseGameLayer::visit();
                 sortAllChildren();
                 std::vector<Ref<CCNode>> hud;
@@ -106,7 +114,7 @@ class $modify(CaptureGame, GJBaseGameLayer) {
                     [this] {
                         GJBaseGameLayer::visit();
                     },
-                    keepWorld,
+                    imeslib::keepWorld,
                     imeslib::worldScale
                 );
                 for (auto& child : hud)
@@ -121,14 +129,14 @@ class $modify(CaptureGame, GJBaseGameLayer) {
                     }
                 );
             },
-            keepGame
+            imeslib::keepGame
         );
     }
 };
 
 class $modify(ScissorOffset, imeslib::ScissorView) {
     static void onModify(auto& self) {
-        imeslib::prepare(self, imeslib::scissorName, imeslib::scissorHook, Priority::FirstPre);
+        imeslib::prepare(self, imeslib::scissorName, imeslib::scissorHook, Priority::VeryLatePost);
     }
 
     virtual void setScissorInPoints(float x, float y, float w, float h) {
@@ -185,22 +193,16 @@ class $modify(ViewportRescale, imeslib::ScissorView) {
 
 // Startup
 $on_mod(Loaded) {
-    auto apply = [](double value) {
+    imeslib::bindSetting<double>("render-scale", [](double value) {
         imeslib::worldScale = static_cast<float>(value);
         imeslib::refreshCapture();
-    };
-    apply(Mod::get()->getSettingValue<double>("render-scale"));
-    listenForSettingChanges<double>("render-scale", apply);
-    auto pick = [](std::string const& value) {
+    });
+    imeslib::bindSetting<std::string>("upscaler", [](std::string const& value) {
         if (value == "Nearest") imeslib::upscaler = imeslib::Upscaler::Nearest;
         else if (value == "FSR 1") imeslib::upscaler = imeslib::Upscaler::Fsr;
         else imeslib::upscaler = imeslib::Upscaler::Bilinear;
-    };
-    pick(Mod::get()->getSettingValue<std::string>("upscaler"));
-    listenForSettingChanges<std::string>("upscaler", pick);
-    auto blend = [](double value) {
+    });
+    imeslib::bindSetting<double>("fsr-strength", [](double value) {
         imeslib::fsrStrength = static_cast<float>(value);
-    };
-    blend(Mod::get()->getSettingValue<double>("fsr-strength"));
-    listenForSettingChanges<double>("fsr-strength", blend);
+    });
 }

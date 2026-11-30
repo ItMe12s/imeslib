@@ -5,6 +5,7 @@
 #include "vfx.hpp"
 
 #include <array>
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <string>

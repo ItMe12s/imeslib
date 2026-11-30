@@ -31,8 +31,12 @@ namespace imeslib {
     }
 
     // Programs
+    static CCGLProgram* stockProgram() {
+        return CCShaderCache::sharedShaderCache()->programForKey(kCCShader_PositionTextureColor);
+    }
+
     static void dropProgram(MaterialProgram& material, bool deleteNames) {
-        if (deleteNames && material.cc->m_uProgram) ccGLDeleteProgram(material.cc->m_uProgram);
+        if (deleteNames) ccGLDeleteProgram(material.cc->m_uProgram);
         material.cc->reset();
         material.program.name = 0;
     }
@@ -73,10 +77,8 @@ namespace imeslib {
         });
         auto previous = bound == bindings.end() ? nullptr : find(bound->fx);
         auto current = node->getShaderProgram();
-        auto ours = previous && previous->material && current == previous->material->cc.data();
-        auto stock =
-            CCShaderCache::sharedShaderCache()->programForKey(kCCShader_PositionTextureColor);
-        if (current != stock && !ours) {
+        auto ours = previous && current == previous->material->cc.data();
+        if (current != stockProgram() && !ours) {
             warnOnce(slot, "material needs the default sprite program on", "node");
             return false;
         }
@@ -101,9 +103,7 @@ namespace imeslib {
         });
         if (bound == bindings.end()) return;
         if (node && node->getShaderProgram() == slot.material->cc.data())
-            node->setShaderProgram(
-                CCShaderCache::sharedShaderCache()->programForKey(kCCShader_PositionTextureColor)
-            );
+            node->setShaderProgram(stockProgram());
         bindings.erase(bound);
     }
 
@@ -132,7 +132,9 @@ namespace imeslib {
         glUniform1f(builtins.time, slot.time);
         glUniform1f(builtins.delta, slot.delta);
         glUniform1f(builtins.intensity, slot.suppressed ? 0.f : slot.fade);
-        glUniform1f(builtins.px, CCDirector::get()->getOpenGLView()->getFrameSize().height / 1080.f);
+        glUniform1f(
+            builtins.px, CCDirector::get()->getOpenGLView()->getFrameSize().height / pxReference
+        );
         std::array<float, 4> uvRect = {0.f, 0.f, 1.f, 1.f};
         auto quad = uvRect;
         for (auto const& target : slot.targets) {
@@ -184,16 +186,17 @@ namespace imeslib {
         for (auto& slot : slots) {
             if (!slot.material) continue;
             auto const& shader = slot.passes[0].shader;
-            auto compiled = compileFile(registry.at(shader).file, shader);
+            auto const& entry = registry.at(shader);
+            auto compiled = compileFile(entry.file, shader);
             if (compiled) {
                 slot.material->program = std::move(compiled).unwrap();
                 slot.material->cc->m_uProgram = slot.material->program.name;
                 slot.material->cc->updateUniforms();
-                slot.material->loads = registry.at(shader).loads;
+                slot.material->loads = entry.loads;
                 uploadMaterial(slot);
                 continue;
             }
-            log::error("{}", compiled.unwrapErr());
+            log::error("material {} rebuild failed: {}", shader, compiled.unwrapErr());
             auto fx = handleOf(slot);
             for (auto const& target : slot.targets) {
                 if (auto material = std::get_if<vfx::Material>(&target))

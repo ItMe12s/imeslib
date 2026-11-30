@@ -11,7 +11,6 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <tuple>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -19,6 +18,26 @@
 using namespace geode::prelude;
 
 namespace imeslib {
+
+    // Targets
+    std::optional<std::pair<size_t, std::string_view>> paramTarget(
+        Slot const& slot, std::string_view key
+    ) {
+        if (slot.passes.size() == 1) return std::pair{size_t{0}, key};
+        auto dot = key.find('.');
+        if (dot == std::string_view::npos) return std::nullopt;
+        auto pass = std::ranges::find(slot.passes, key.substr(0, dot), &PassInfo::name);
+        if (pass == slot.passes.end()) return std::nullopt;
+        return std::pair{static_cast<size_t>(pass - slot.passes.begin()), key.substr(dot + 1)};
+    }
+
+    Uniform const* uniformOf(Slot const& slot, std::string_view key) {
+        auto target = paramTarget(slot, key);
+        if (!target) return nullptr;
+        auto const& uniforms = slot.passes[target->first].program->uniforms;
+        auto uniform = uniforms.find(target->second);
+        return uniform == uniforms.end() ? nullptr : &uniform->second;
+    }
 
     // Upload
     static void setFloats(GLint location, GLint lanes, GLsizei count, GLfloat const* data) {
@@ -105,14 +124,6 @@ namespace imeslib {
         return filter;
     }
 
-    Uniform const* uniformOf(Slot const& slot, std::string_view key) {
-        auto target = paramTarget(slot, key);
-        if (!target) return nullptr;
-        auto const& uniforms = slot.passes[target->first].program->uniforms;
-        auto uniform = uniforms.find(target->second);
-        return uniform == uniforms.end() ? nullptr : &uniform->second;
-    }
-
     void restoreFilters() {
         for (auto const& [unit, base] : filtered)
             setFilter(unit, base);
@@ -170,18 +181,6 @@ namespace imeslib {
         refreshCapture();
     }
 
-    // Targets
-    std::optional<std::pair<size_t, std::string_view>> paramTarget(
-        Slot const& slot, std::string_view key
-    ) {
-        if (slot.passes.size() == 1) return std::pair{size_t{0}, key};
-        auto dot = key.find('.');
-        if (dot == std::string_view::npos) return std::nullopt;
-        auto pass = std::ranges::find(slot.passes, key.substr(0, dot), &PassInfo::name);
-        if (pass == slot.passes.end()) return std::nullopt;
-        return std::pair{static_cast<size_t>(pass - slot.passes.begin()), key.substr(dot + 1)};
-    }
-
     // Bind
     static void bindTexture(Slot const& slot, std::string const& key, Uniform const& u, GLint& unit) {
         auto sampler = slot.textures.find(key);
@@ -226,39 +225,39 @@ namespace imeslib {
         glUniform4fv(u.rect, 1, sampler->second.rect.data());
     }
 
-    GLint uploadParams(Slot const& slot, Program const& program, size_t step) {
+    GLint uploadParams(Slot const& slot, Program const& program, size_t pass) {
         GLint unit = program.builtins.prev == -1 ? prevUnit : prevUnit + 1;
         if (!program.material) bindClearTexture();
-        static std::vector<std::tuple<std::string_view, std::string const*, vfx::Value const*>> own;
+        using Own = std::pair<std::string_view, vfx::Params::value_type const*>;
+        static std::vector<Own> own;
         own.clear();
-        for (auto const& [key, value] : slot.params) {
+        for (auto const& param : slot.params) {
+            auto const& key = param.first;
             if (slot.aliases.contains(key)) continue;
             auto target = paramTarget(slot, key);
             if (!target) warnOnce(slot, "unknown uniform", key);
-            else if (target->first != step) continue;
+            else if (target->first != pass) continue;
             else if (
                 std::ranges::contains(
-                    slot.passes[step].inputs, target->second, &std::pair<std::string, size_t>::first
+                    slot.passes[pass].inputs, target->second, &std::pair<std::string, size_t>::first
                 )
             )
                 warnOnce(slot, "graph input can't be set", key);
-            else own.emplace_back(target->second, &key, &value);
+            else own.emplace_back(target->second, &param);
         }
         for (auto const& [name, uniform] : program.uniforms) {
-            if (!std::ranges::contains(own, name, [](auto const& p) {
-                    return std::get<0>(p);
-                }))
-                zero(uniform);
+            if (!std::ranges::contains(own, name, &Own::first)) zero(uniform);
         }
-        for (auto const& [name, key, value] : own) {
+        for (auto const& [name, param] : own) {
+            auto const& [key, value] = *param;
             auto uniform = program.uniforms.find(name);
-            if (uniform == program.uniforms.end()) warnOnce(slot, "unknown uniform", *key);
-            else if (!upload(uniform->second, *value)) {
-                warnOnce(slot, "type mismatch on", *key);
+            if (uniform == program.uniforms.end()) warnOnce(slot, "unknown uniform", key);
+            else if (!upload(uniform->second, value)) {
+                warnOnce(slot, "type mismatch on", key);
                 zero(uniform->second);
             }
-            else if (std::holds_alternative<vfx::Texture>(*value))
-                bindTexture(slot, *key, uniform->second, unit);
+            else if (std::holds_alternative<vfx::Texture>(value))
+                bindTexture(slot, key, uniform->second, unit);
         }
         return unit;
     }

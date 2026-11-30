@@ -31,7 +31,9 @@ namespace imeslib {
             number++;
             std::string_view line(range.begin(), range.end());
             auto directive = line.substr(std::min(line.find_first_not_of(" \t"), line.size()));
-            if (!directive.starts_with("#include")) {
+            auto include = directive.starts_with("#include") &&
+                (directive.size() == 8 || std::string_view(" \t\"").contains(directive[8]));
+            if (!include) {
                 out += line;
                 out += '\n';
                 continue;
@@ -46,7 +48,8 @@ namespace imeslib {
                 continue;
             }
             auto source = file::readString(full);
-            if (!source) return Err("{}:{}: include {} not found", path, number, name);
+            if (!source)
+                return Err("{}:{}: include {}: {}", path, number, name, source.unwrapErr());
             GEODE_UNWRAP(expand(out, files, full, source.unwrap(), modOf(name)));
             out += fmt::format("#line {} {}\n", number, index);
         }
@@ -108,12 +111,9 @@ namespace imeslib {
         );
         auto sidecar = CCFileUtils::get()->fullPathForFilename((filename + ".json").c_str(), true);
         if (!CCFileUtils::get()->isFileExist(sidecar)) return Ok(std::move(program));
-        auto defaults = readDefaults(sidecar, program);
-        if (!defaults) {
+        GEODE_UNWRAP_INTO(program.defaults, readDefaults(sidecar, program).inspectErr([&](auto const&) {
             ccGLDeleteProgram(program.name);
-            return Err(defaults.unwrapErr());
-        }
-        program.defaults = std::move(defaults).unwrap();
+        }));
         return Ok(std::move(program));
     }
 
@@ -122,6 +122,7 @@ namespace imeslib {
         auto entry = registry.find(name);
         if (entry == registry.end()) return Err("unknown shader {}", name);
         auto& shader = entry->second;
+        if (shader.graph) return Err("{} is a graph", name);
         if (!shader.program.name) {
             GEODE_UNWRAP_INTO(shader.program, compileFile(shader.file, name));
         }
@@ -131,7 +132,9 @@ namespace imeslib {
     static void addShaders(Mod* mod) {
         if (mod != Mod::get() && !mod->depends(Mod::get()->getID())) return;
         auto files = file::readDirectory(mod->getResourcesDir());
-        if (!files) return;
+        if (!files) return log::debug("{}: no resources read: {}", mod->getID(), files.unwrapErr());
+        size_t shaders = 0;
+        size_t graphs = 0;
         for (auto const& path : *files) {
             auto stem = std::string(path.stem().value_or(""));
             auto graph = path.extension() == "json" && stem.ends_with(".fx");
@@ -140,9 +143,12 @@ namespace imeslib {
             auto name = fmt::format("{}/{}", mod->getID(), stem);
             auto file = name + (graph ? ".fx.json" : ".glsl");
             auto [entry, added] = registry.try_emplace(name, Shader{file, {}, graph});
-            if (!added && entry->second.file != file)
+            if (added) ++(graph ? graphs : shaders);
+            else if (entry->second.file != file)
                 log::warn("{} is already {}, ignoring {}", name, entry->second.file, file);
         }
+        if (shaders || graphs)
+            log::info("{}: registered {} shaders and {} graphs", mod->getID(), shaders, graphs);
     }
 } // namespace imeslib
 
