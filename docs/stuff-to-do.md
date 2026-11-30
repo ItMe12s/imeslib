@@ -230,13 +230,13 @@ Public types live in `include/vfx.hpp`.
 - [x] One quality per effect, no `_low`, `_high` or `_ultra` variants
 - [x] Shared constants in std `math` (`PI`, `TAU`, `GOLDEN_ANGLE`, `SQRT1_2`, `SQRT3`, Rec.709 `LUMA`, `REF_FPS`, `QUANT`), helpers `perFrame`, `premul`, `unpremul`, `overStraight`
 - [x] Graph-only shaders are `<graph>_<role>_pass`, final composites `<graph>_mix`, include-only files `*_common`
-- [ ] Tester "Built-ins" page cycles every `imes.imeslib/` shader on Scene, Game and Hud in game
-- [ ] Same size at 1080p, 4K, render scale 0.5 and on a Node target in game
-- [ ] Dropshadow `offset` sign, glow on Node and Hud in game
-- [ ] LUT PNGs load as full RGBA8 at every texture quality in game
-- [ ] Outline gaps at large `width`, shatter at high `spread` in game
-- [ ] fxaa, cas and smaa against aa-mod, smaa on a transparent target in game
-- [ ] Materials on atlas sprites, UI shapes on padded Node targets, liquidglass on a Node target, debug_diff in game
+- [x] Tester "Built-ins" page cycles every `imes.imeslib/` shader on Scene, Game and Hud in game
+- [x] Same size at 1080p, 4K, render scale 0.5 and on a Node target in game
+- [x] Dropshadow `offset` sign, glow on Node and Hud in game
+- [x] LUT PNGs load as full RGBA8 at every texture quality in game
+- [x] Outline gaps at large `width`, shatter at high `spread` in game
+- [x] fxaa, cas and smaa against aa-mod, smaa on a transparent target in game
+- [x] Materials on atlas sprites, UI shapes on padded Node targets, liquidglass on a Node target, debug_diff in game
 
 ## Render scale
 
