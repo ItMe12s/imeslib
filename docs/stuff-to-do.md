@@ -303,7 +303,7 @@ Public types live in `include/vfx.hpp`.
 
 - [x] `README.md` with credits, no `about.md`
 - [x] `logo.png`, `support.md`
-- [ ] Short docs example per feature
+- [x] Short docs example per feature
 
 ## Dropped
 

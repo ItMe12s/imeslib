@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PROGRAM = ROOT / "src/shader/Program.cpp"
-MODS = [ROOT, ROOT / "imeslibtester"]
+MODS = [m for m in (ROOT, ROOT / "imeslibtester") if (m / "mod.json").exists()]
 STUB = "vec4 effect(vec4 s, vec2 uv) { return s; }\n"
 BUILTINS = set(
     "radians degrees sin cos tan asin acos atan pow exp log exp2 log2 sqrt inversesqrt abs sign "
