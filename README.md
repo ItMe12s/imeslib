@@ -14,12 +14,6 @@ Shared rendering pipeline and shader library for mods.
 - 100+ built-in shaders and shared GLSL helpers
 - Recovers from GL context loss
 
-## For players
-
-- Render Scale from 0.25x to 3x for more FPS or supersampling
-- FSR 1 and bilinear upscaling
-- SMAA and FXAA anti-aliasing
-
 ## API
 
 Header `include/vfx.hpp`, namespace `imeslib::vfx`.

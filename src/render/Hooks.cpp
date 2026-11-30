@@ -173,6 +173,7 @@ class $modify(ScissorOffset, imeslib::ScissorView) {
 
 #ifdef GEODE_IS_ANDROID
 namespace imeslib {
+    // The notification center doesn't retain its target
     class ContextObserver : public CCObject {
     public:
         void onForeground(CCObject*) {

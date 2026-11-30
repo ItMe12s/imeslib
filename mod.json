@@ -10,7 +10,7 @@
 	"name": "imeslib",
 	"version": "v1.0.0",
 	"developer": "imes",
-	"description": "Custom rendering pipeline and shaders",
+	"description": "Shared mod rendering pipeline and shaders",
 	"tags": [
 		"universal",
 		"offline",

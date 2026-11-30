@@ -113,6 +113,9 @@ class $modify(ClockGame, GJBaseGameLayer) {
     }
 };
 
+// Runs after all scheduled work.
+// The editor calls GJBaseGameLayer::update from a timer (LevelEditorLayer::updateEditor),
+// and scheduleUpdate entries run before timers
 class $modify(ClockTick, CCScheduler) {
     void update(float dt) {
         CCScheduler::update(dt);
