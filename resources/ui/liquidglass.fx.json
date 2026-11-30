@@ -1,41 +1,45 @@
 {
     "passes": [
         {
-            "name": "h",
-            "shader": "gauss_pass",
-            "scale": 0.5,
-            "params": {
-                "direction": [
-                    1,
-                    0
-                ],
-                "radius": 2
-            }
+            "name": "d0",
+            "shader": "dualkawase_down_pass",
+            "scale": 0.5
         },
         {
-            "name": "v",
-            "shader": "gauss_pass",
-            "scale": 0.5,
-            "params": {
-                "direction": [
-                    0,
-                    1
-                ],
-                "radius": 2
-            }
+            "name": "d1",
+            "shader": "dualkawase_down_pass",
+            "scale": 0.25
+        },
+        {
+            "name": "d2",
+            "shader": "dualkawase_down_pass",
+            "scale": 0.125
+        },
+        {
+            "name": "u0",
+            "shader": "dualkawase_up_pass",
+            "scale": 0.25
+        },
+        {
+            "name": "u1",
+            "shader": "dualkawase_up_pass",
+            "scale": 0.5
         },
         {
             "name": "mix",
             "shader": "liquidglass_mix",
             "inputs": {
-                "u_blur": "v"
+                "u_blur": "u1"
             }
         }
     ],
     "aliases": {
         "blur": [
-            "h.radius",
-            "v.radius"
+            "d0.radius",
+            "d1.radius",
+            "d2.radius",
+            "u0.radius",
+            "u1.radius"
         ],
         "power": [
             "mix.power"
