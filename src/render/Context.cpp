@@ -48,6 +48,7 @@ namespace imeslib {
         log::info("GL context rebuilt, {} programs recompiled", rebuilt);
     }
 
+#ifdef GEODE_IS_ANDROID
     class ContextObserver : public CCObject {
     public:
         void onForeground(CCObject*) {
@@ -55,9 +56,11 @@ namespace imeslib {
             rebuildGl();
         }
     };
+#endif
 } // namespace imeslib
 
 // Startup
+#ifdef GEODE_IS_ANDROID
 $on_mod(Loaded) {
     CCNotificationCenter::sharedNotificationCenter()->addObserver(
         new imeslib::ContextObserver(),
@@ -66,6 +69,7 @@ $on_mod(Loaded) {
         nullptr
     );
 }
+#endif
 
 // Hooks
 class $modify(ContextManager, GameManager) {

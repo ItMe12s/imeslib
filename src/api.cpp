@@ -136,10 +136,10 @@ namespace imeslib {
         }
         else if (auto node = std::get_if<vfx::Node>(&target)) {
             auto locked = node->node.lock();
+            // TODO: add CCParticleBatchNode back once the iOS binding exists
             if (locked &&
                 (typeinfo_cast<CCSpriteBatchNode*>(locked.data()) ||
-                 typeinfo_cast<CCSpriteBatchNode*>(locked->getParent()) ||
-                 typeinfo_cast<CCParticleBatchNode*>(locked.data())))
+                 typeinfo_cast<CCSpriteBatchNode*>(locked->getParent())))
                 warnOnce(slot, "batch nodes and their children never draw as", "node target");
         }
         auto match = std::ranges::find_if(slot.targets, [&](auto const& t) {

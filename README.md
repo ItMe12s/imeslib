@@ -52,8 +52,10 @@ The examples use `unwrapOrDefault()`, check `isErr()` if you want the error.
 
 - Shaders are `modid/name`: built-ins `imes.imeslib/<name>`, yours `"<name>"_spr`
 - Targets: `Game{hud}`, `Scene{}`, `Hud{}`, `Node{node, padding}`, `Material{node}`
+- `Node` can't target batch nodes or their children (`CCSpriteBatchNode`, `CCParticleBatchNode`)
 - Uniforms are params
-- An fx with no targets is destroyed, `setPersist()` keeps it. `Game` and `Hud` targets drop at level end unless persisted
+- An fx with no targets is destroyed, `setPersist()` keeps it.
+- `Game` and `Hud` targets drop at level exit unless persisted
 
 ### Reference
 
